@@ -1,0 +1,15 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Speech from 'expo-speech';
+
+import { KeyValueProgressRepository } from '@/features/progress/infrastructure/KeyValueProgressRepository';
+import { ExpoSpeechService } from '@/features/speech/infrastructure/ExpoSpeechService';
+
+import type { AppDependencies } from './AppDependencies';
+import { createAppDependencies } from './createAppDependencies';
+
+export function createNativeDependencies(): AppDependencies {
+  return createAppDependencies({
+    repository: new KeyValueProgressRepository(AsyncStorage),
+    speech: new ExpoSpeechService(Speech),
+  });
+}

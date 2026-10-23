@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+
+import { CATEGORIES } from '@/features/catalog/domain/categories';
+import type { GameDefinition } from '@/features/catalog/domain/types';
+import { evaluateAnswer } from '@/features/exercises/domain/evaluate';
+import { cellKey, shortestPath, isInside, samePosition } from '@/features/exercises/domain/grid';
+import { cellsOf, HERO_ID, isSolved, solveParking } from '@/features/exercises/domain/parking';
+import {
+  DIFFICULTIES,
+  type Answer,
+  type ChoiceExercise,
+  type GridExercise,
+  type OrderExercise,
+  type Exercise,
+  type ParkingExercise,
+  type PathExercise,
+  type SpellingExercise,
+} from '@/features/exercises/domain/types';
+import { createSeededRandom } from '@/shared/lib/random';
+
+import { DEFAULT_GAMES } from '.';
+
+const SEEDS = Array.from({ length: 40 }, (_, index) => index + 1);
+
+/** Searching parking solutions is costly: fewer seeds for it. */
+const SEED_COUNT: Partial<Record<string, number>> = { parking: 12 };
+
+function solutionOf(exercise: Exercise): Answer {
+  switch (exercise.kind) {
+    case 'choice':
+      return { kind: 'choice', optionId: exercise.correctOptionId };
+    case 'path':
+      return { kind: 'path', moves: shortestPath(exercise, exercise.start, exercise.target) ?? [] };
+    case 'spelling':
+      return { kind: 'spelling', letters: exercise.word.split('') };
+    case 'order':
+      return { kind: 'order', pieces: exercise.solution };
+    case 'grid':
+      return { kind: 'grid', cells: exercise.solution };
+    case 'parking':
+      return { kind: 'parking', moves: solveParking(exercise) ?? [] };
+  }
+}
+
+function choiceProblems(exercise: ChoiceExercise): string[] {
+  const ids = exercise.options.map((option) => option.id);
+  return [
+    ...(ids.length < 2 ? ['fewer than 2 options'] : []),
+    ...(new Set(ids).size !== ids.length ? ['duplicate options'] : []),
+    ...(ids.includes(exercise.correctOptionId) ? [] : ['correct option missing']),
+  ];
+}
+
+function pathProblems(exercise: PathExercise): string[] {
+  return [
+    ...(samePosition(exercise.start, exercise.target) ? ['start is the target'] : []),
+    ...exercise.obstacles
+      .filter(
+        (obstacle) =>
+          !isInside(exercise, obstacle) ||
+          samePosition(obstacle, exercise.start) ||
+          samePosition(obstacle, exercise.target),
+      )
+      .map((obstacle) => `misplaced obstacle ${obstacle.col},${obstacle.row}`),
+  ];
+}
+
+function spellingProblems(exercise: SpellingExercise): string[] {
+  const remaining = [...exercise.tiles];
+  return exercise.word.split('').flatMap((letter) => {
+    const index = remaining.indexOf(letter);
+    if (index < 0) return [`missing tile ${letter}`];
+    remaining.splice(index, 1);
+    return [];
+  });
+}
+
+function orderProblems(exercise: OrderExercise): string[] {
+  const remaining = [...exercise.tiles];
+  const missing = exercise.solution.flatMap((piece) => {
+    const index = remaining.indexOf(piece);
+    if (index < 0) return [`missing tile ${piece}`];
+    remaining.splice(index, 1);
+    return [];
+  });
+  return [
+    ...(exercise.solution.length < 2 ? ['fewer than 2 pieces'] : []),
+    ...missing,
+    ...(exercise.tiles.join('|') === exercise.solution.join('|') ? ['tiles already in order'] : []),
+  ];
+}
+
+function gridProblems(exercise: GridExercise): string[] {
+  const cells = [...exercise.given, ...exercise.solution];
+  const keys = cells.map(cellKey);
+  return [
+    ...(exercise.solution.length === 0 ? ['nothing to colour'] : []),
+    ...(cells.some((cell) => !isInside({ ...exercise, obstacles: [] }, cell)) ? ['cell outside the grid'] : []),
+    ...(new Set(keys).size !== keys.length ? ['cell given twice or already coloured'] : []),
+  ];
+}
+
+function parkingProblems(exercise: ParkingExercise): string[] {
+  const cells = exercise.vehicles.flatMap(cellsOf);
+  const keys = cells.map(({ col, row }) => `${col},${row}`);
+  const hero = exercise.vehicles.find((vehicle) => vehicle.id === HERO_ID);
+  return [
+    ...(cells.some(({ col, row }) => col < 0 || row < 0 || col >= exercise.size || row >= exercise.size)
+      ? ['vehicle outside the board']
+      : []),
+    ...(new Set(keys).size !== keys.length ? ['overlapping vehicles'] : []),
+    ...(hero?.axis === 'horizontal' ? [] : ['no horizontal hero']),
+    ...(isSolved(exercise) ? ['already solved'] : []),
+    ...(solveParking(exercise)?.length === exercise.minMoves ? [] : ['minMoves is not the shortest solution']),
+  ];
+}
+
+function kindProblems(exercise: Exercise): string[] {
+  switch (exercise.kind) {
+    case 'choice':
+      return choiceProblems(exercise);
+    case 'path':
+      return pathProblems(exercise);
+    case 'spelling':
+      return spellingProblems(exercise);
+    case 'order':
+      return orderProblems(exercise);
+    case 'grid':
+      return gridProblems(exercise);
+    case 'parking':
+      return parkingProblems(exercise);
+  }
+}
+
+/** Lists what is wrong with an exercise; an empty list means it is well formed. */
+function problemsOf(exercise: Exercise): string[] {
+  return [...(exercise.instruction.length === 0 ? ['empty instruction'] : []), ...kindProblems(exercise)];
+}
+
+describe('default games', () => {
+  it('have unique ids and known categories', () => {
+    const ids = DEFAULT_GAMES.map((game) => game.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const game of DEFAULT_GAMES) {
+      expect(CATEGORIES.map((category) => category.id)).toContain(game.category);
+    }
+  });
+
+  it('cover every category', () => {
+    for (const category of CATEGORIES) {
+      expect(DEFAULT_GAMES.some((game) => game.category === category.id)).toBe(true);
+    }
+  });
+
+  describe.each(DEFAULT_GAMES.map((game): readonly [string, GameDefinition] => [game.id, game]))('%s', (_, game) => {
+    it.each(DIFFICULTIES)('generates well-formed, solvable exercises at level %i', (difficulty) => {
+      for (const seed of SEEDS.slice(0, SEED_COUNT[game.id] ?? SEEDS.length)) {
+        const exercise = game.generator.generate(difficulty, createSeededRandom(seed));
+        expect(problemsOf(exercise)).toEqual([]);
+        expect(evaluateAnswer(exercise, solutionOf(exercise))).toBe(true);
+      }
+    });
+
+    it('is deterministic for a given seed', () => {
+      expect(game.generator.generate(2, createSeededRandom(9))).toEqual(
+        game.generator.generate(2, createSeededRandom(9)),
+      );
+    });
+  });
+});

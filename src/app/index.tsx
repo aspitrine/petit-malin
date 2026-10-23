@@ -1,0 +1,15 @@
+import { router } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { HomeScreen } from '@/features/catalog/ui/HomeScreen';
+
+export default function HomeRoute() {
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <HomeScreen
+        onSelectCategory={(id) => router.push({ pathname: '/category/[id]', params: { id } })}
+        onOpenParents={() => router.push('/parents')}
+      />
+    </SafeAreaView>
+  );
+}
