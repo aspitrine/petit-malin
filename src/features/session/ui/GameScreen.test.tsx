@@ -1,10 +1,14 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 
+import { textOption } from '@/features/exercises/domain/choice';
+import { DEFAULT_GAMES } from '@/features/games';
 import { InMemoryProgressRepository } from '@/features/progress/infrastructure/InMemoryProgressRepository';
+import { text } from '@/shared/visual/visual';
 import { gameProgress } from '@/test/progress';
-import { createTestDependencies, renderWithDependencies } from '@/test/testUtils';
+import { choiceExercise, createTestDependencies, createTestGame, renderWithDependencies } from '@/test/testUtils';
 
 import { GameScreen } from './GameScreen';
 
@@ -25,6 +29,82 @@ function renderGame(
 }
 
 describe('GameScreen', () => {
+  it('opens a short lesson above the board and resumes the same unfinished move', async () => {
+    // JSDOM has no CSS animation-end events; use the supported reduced-motion mode.
+    vi.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    await act(async () => {
+      renderGame({ games: DEFAULT_GAMES }, { gameId: 'train-sort' });
+    });
+    const wagon = screen.getAllByRole('button', { name: /^Wagon / })[0];
+    if (!wagon) throw new Error('Missing train wagon');
+    fireEvent.click(wagon);
+    expect(wagon.getAttribute('aria-pressed')).toBe('true');
+    const instruction = screen.getByText(/Où va le wagon/).textContent;
+    press('Aide');
+    const help = screen.getByRole('dialog', { name: 'Aide' });
+    expect(within(help).getByText('Ranger du plus petit au plus grand')).toBeTruthy();
+    expect(within(help).getByText('Un exemple')).toBeTruthy();
+    expect(within(screen.getByTestId('screen-content')).queryByText('Un exemple')).toBeNull();
+    press('Reprendre le jeu');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(wagon.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/Où va le wagon/).textContent).toBe(instruction);
+    press('Aide');
+    press('Fermer l’aide');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows a focused lesson for the selected level', () => {
+    renderGame({ games: DEFAULT_GAMES }, { gameId: 'conjugation', level: 3 });
+    press('Aide');
+    expect(within(screen.getByRole('dialog', { name: 'Aide' })).getAllByText('Le futur')).toHaveLength(2);
+  });
+
+  it('teaches the whole lesson but hides the examples that answer the current question', () => {
+    const question = choiceExercise({
+      instruction: 'Quel est le pluriel ?',
+      prompt: [text('un journal')],
+      options: [textOption('journaux'), textOption('journals')],
+      correctOptionId: 'journaux',
+    });
+    renderGame(
+      { games: [createTestGame({ id: 'tricky-plurals', generator: { generate: () => question } })] },
+      { gameId: 'tricky-plurals' },
+    );
+    press('Aide');
+    const help = within(screen.getByRole('dialog', { name: 'Aide' }));
+    expect(help.getByText('Le cours')).toBeTruthy();
+    expect(help.getByText('Les noms en -al')).toBeTruthy();
+    expect(help.getByText('un animal → des animaux')).toBeTruthy();
+    expect(help.queryByText('un journal → des journaux')).toBeNull();
+  });
+
+  it('does not offer help without a lesson', () => {
+    renderGame();
+    expect(screen.queryByRole('button', { name: 'Aide' })).toBeNull();
+  });
+
+  it('dismisses retry feedback with the system close request and keeps the round', async () => {
+    vi.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    await act(async () => {
+      renderGame();
+    });
+    press('réponse B');
+    expect(screen.getByRole('dialog', { name: 'Résultat de la manche' })).toBeTruthy();
+    fireEvent.keyUp(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Question 1')).toBeTruthy();
+    press('réponse A');
+    expect(screen.getByText('Bravo !')).toBeTruthy();
+  });
+
+  it('opens round feedback above the board without inserting it into the fitted page', () => {
+    renderGame();
+    press('réponse A');
+    expect(within(screen.getByTestId('screen-content')).queryByText('Bravo !')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Résultat de la manche' })).toBeTruthy();
+  });
+
   it('reports unknown games', () => {
     const { onExit } = renderGame({}, { gameId: 'nope' });
     expect(screen.getByText('Ce jeu n’existe pas.')).toBeTruthy();
@@ -51,6 +131,7 @@ describe('GameScreen', () => {
     press('réponse B');
     expect(screen.getByText(/Essaie encore/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Continuer' })).toBeNull();
+    press('Réessayer');
     press('réponse B');
     expect(screen.getByText(/bonne réponse/)).toBeTruthy();
     press('Continuer');
@@ -61,10 +142,24 @@ describe('GameScreen', () => {
     expect(screen.getByText('Gagne 2 étoiles pour ouvrir le niveau 2.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Niveau suivant' })).toBeNull();
     expect((await repository.load())['test-game']).toEqual(gameProgress('test-game', { 1: 1 }, 1));
-    expect(speech.speak).toHaveBeenLastCalledWith("Bravo d'avoir terminé ! On continue à s'entraîner ?");
+    await waitFor(() =>
+      expect(speech.speak).toHaveBeenLastCalledWith("Bravo d'avoir terminé ! On continue à s'entraîner ?"),
+    );
 
     press('Rejouer');
     expect(await screen.findByText('Question 3')).toBeTruthy();
+  });
+
+  it('opens the correction inside the result dialog without changing the board', () => {
+    renderGame();
+    press('réponse B');
+    press('Réessayer');
+    press('réponse B');
+    press('Voir la correction');
+    expect(
+      within(screen.getByRole('dialog', { name: 'Résultat de la manche' })).getByTestId('option-a-right'),
+    ).toBeTruthy();
+    expect(within(screen.getByTestId('screen-content')).queryByTestId('option-a-right')).toBeNull();
   });
 
   it('unlocks and offers the next level after a good session', async () => {
@@ -80,6 +175,7 @@ describe('GameScreen', () => {
     const repository = new InMemoryProgressRepository({ 'test-game': gameProgress('test-game', { 1: 3 }) });
     renderGame({ repository, roundsPerSession: 2 });
     press('réponse B');
+    press('Réessayer');
     press('réponse B');
     press('Continuer');
     await screen.findByText('Question 2');

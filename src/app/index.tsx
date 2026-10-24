@@ -7,7 +7,9 @@ export default function HomeRoute() {
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <HomeScreen
-        onSelectCategory={(id) => router.push({ pathname: '/category/[id]', params: { id } })}
+        onSelectCategory={(id, grade) =>
+          router.push({ pathname: '/category/[id]', params: grade === undefined ? { id } : { id, grade } })
+        }
         onOpenParents={() => router.push('/parents')}
       />
     </SafeAreaView>

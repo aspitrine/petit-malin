@@ -8,17 +8,20 @@ import { Screen } from '@/shared/ui/Screen';
 import { ScreenHeader } from '@/shared/ui/ScreenHeader';
 import { colors, fonts, fontSize, spacing } from '@/shared/ui/theme';
 
+import type { Grade } from '../domain/grades';
 import { CATEGORY_ICONS } from './categoryIcons';
 import { categoryPalette } from './categoryPalette';
 import { GameCard } from './GameCard';
 
 interface CategoryScreenProps {
   readonly categoryId: string;
+  /** Only the games of this school year; every game when undefined. */
+  readonly grade?: Grade | undefined;
   readonly onSelectGame: (gameId: string) => void;
   readonly onBack: () => void;
 }
 
-export function CategoryScreen({ categoryId, onSelectGame, onBack }: CategoryScreenProps) {
+export function CategoryScreen({ categoryId, grade, onSelectGame, onBack }: CategoryScreenProps) {
   const { catalog } = useDependencies();
   const { snapshot } = useProgressSnapshot();
   const category = catalog.findCategory(categoryId);
@@ -42,7 +45,7 @@ export function CategoryScreen({ categoryId, onSelectGame, onBack }: CategoryScr
         <Icon size={88} weight="duotone" color={palette.strong} />
       </View>
       <View style={styles.list}>
-        {catalog.gamesIn(category.id).map((game) => {
+        {catalog.gamesIn(category.id, grade).map((game) => {
           const progress = progressFor(snapshot, game.id);
           return (
             <GameCard

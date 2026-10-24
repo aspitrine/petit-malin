@@ -1,24 +1,24 @@
-import { ArrowRight, ArrowsClockwise, LockKey, SpeakerHigh, SquaresFour, Trophy } from 'phosphor-react-native';
+import { ArrowRight, ArrowsClockwise, Question, SpeakerHigh } from 'phosphor-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { useDependencies } from '@/core/DependenciesContext';
+import { getGameHelp, hideSpoilers } from '@/features/catalog/domain/gameHelp';
 import type { GameDefinition } from '@/features/catalog/domain/types';
 import { categoryPalette } from '@/features/catalog/ui/categoryPalette';
-import { nextLevel, type Difficulty } from '@/features/exercises/domain/types';
+import { spoilerOf, spoils } from '@/features/exercises/domain/spoiler';
+import type { Difficulty } from '@/features/exercises/domain/types';
 import { ExerciseView } from '@/features/exercises/ui/ExerciseView';
-import { showsSolution } from '@/features/exercises/ui/types';
-import { isUnlocked, UNLOCK_STARS } from '@/features/progress/domain/progress';
 import { Button } from '@/shared/ui/Button';
 import { IconButton } from '@/shared/ui/IconButton';
+import { ModalCard } from '@/shared/ui/ModalCard';
 import { Screen } from '@/shared/ui/Screen';
 import { ScreenHeader } from '@/shared/ui/ScreenHeader';
-import { StarRating } from '@/shared/ui/StarRating';
 import { colors, fonts, fontSize, radius, shadows, spacing } from '@/shared/ui/theme';
 
-import { FeedbackBanner } from './FeedbackBanner';
-import { summaryMessage } from './messages';
+import { GameHelpContent } from './GameHelpContent';
 import { RoundProgress } from './RoundProgress';
+import { RoundFeedbackContent, SessionSummaryContent, type FeedbackStatus } from './SessionDialogs';
 import { useGameSession } from './useGameSession';
 
 interface GameScreenProps {
@@ -65,57 +65,33 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
   const title = `${game.title} · Niveau ${level}`;
   const palette = categoryPalette[game.category];
 
-  if (phase === 'error') {
-    return (
-      <Screen>
-        <ScreenHeader title={title} onBack={onExit} />
-        <Text style={styles.message}>Un petit souci est arrivé. On réessaie ?</Text>
-        <Button label="Réessayer" icon={ArrowsClockwise} onPress={restart} />
-      </Screen>
-    );
-  }
-
-  if (phase === 'finished' && result) {
-    const following = nextLevel(level);
-    const canGoOn = following !== null && isUnlocked(result.progress, following);
-    return (
-      <Screen background={palette.soft}>
-        <ScreenHeader title={title} onBack={onExit} />
-        <View style={styles.summary}>
-          <View style={styles.trophy}>
-            <Trophy size={110} weight="duotone" color={colors.star} />
-          </View>
-          <StarRating stars={result.stars} size={56} />
-          <Text style={styles.summaryText}>{summaryMessage(result.stars)}</Text>
-          {result.unlocked === null ? null : (
-            <Text style={[styles.level, { color: palette.dark }]}>Niveau {result.unlocked} débloqué !</Text>
-          )}
-          {following !== null && !canGoOn ? (
-            <View style={styles.hint}>
-              <LockKey size={22} weight="duotone" color={colors.inkSoft} />
-              <Text style={styles.hintText}>
-                Gagne {UNLOCK_STARS} étoiles pour ouvrir le niveau {following}.
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        {following !== null && canGoOn ? (
-          <Button label="Niveau suivant" icon={ArrowRight} variant="success" onPress={() => onPlayLevel(following)} />
-        ) : null}
-        <Button label="Rejouer" icon={ArrowsClockwise} onPress={restart} />
-        <Button label="Choisir un niveau" icon={SquaresFour} variant="neutral" onPress={onExit} />
-      </Screen>
-    );
-  }
-
-  if (phase !== 'playing') {
-    return (
-      <Screen>
-        <ScreenHeader title={title} onBack={onExit} />
-        <ActivityIndicator testID="loading" size="large" color={colors.primary} />
-      </Screen>
-    );
-  }
+  const [dismissedFeedback, setDismissedFeedback] = useState<string | null>(null);
+  const [helpFor, setHelpFor] = useState<string | null>(null);
+  const lesson = getGameHelp(game.id, level);
+  // The help never shows an example that answers the question on screen.
+  const spoiler = spoilerOf(session.exercise);
+  const help = lesson && spoiler ? hideSpoilers(lesson, (example) => spoils(example, spoiler)) : lesson;
+  const feedbackKey = `${session.roundIndex}:${session.attempts}`;
+  const feedbackStatus: FeedbackStatus | null =
+    session.status === 'correct' || session.status === 'retry' || session.status === 'revealed' ? session.status : null;
+  const feedbackOpen = phase === 'playing' && feedbackStatus !== null && dismissedFeedback !== feedbackKey;
+  const helpOpen = help !== undefined && helpFor === feedbackKey && !feedbackOpen && phase === 'playing';
+  // Results and corrections live in their own surface; keep the board in its playing layout.
+  const dialogVisible = helpOpen || feedbackOpen || phase !== 'playing';
+  const dialogLabel = helpOpen
+    ? 'Aide'
+    : phase === 'finished'
+      ? 'Partie terminée'
+      : phase === 'saving'
+        ? 'Enregistrement'
+        : phase === 'error'
+          ? 'Un petit souci'
+          : 'Résultat de la manche';
+  const closeFeedback =
+    phase !== 'playing' ? onExit : feedbackStatus === 'retry' ? () => setDismissedFeedback(feedbackKey) : next;
+  const closeHelp = () => setHelpFor(null);
+  const closeDialog = helpOpen ? closeHelp : closeFeedback;
+  const boardStatus = session.status === 'retry' ? 'retry' : 'answering';
 
   return (
     <Screen>
@@ -123,22 +99,62 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
         title={title}
         onBack={onExit}
         right={
-          <IconButton
-            icon={SpeakerHigh}
-            label="Répéter la consigne"
-            onPress={repeatInstruction}
-            size={52}
-            color={palette.dark}
-          />
+          help ? (
+            <IconButton
+              icon={Question}
+              label="Aide"
+              onPress={() => setHelpFor(feedbackKey)}
+              size={52}
+              color={palette.dark}
+            />
+          ) : null
         }
       />
       <RoundProgress played={session.rounds.length} total={session.totalRounds} color={palette.strong} />
       <View style={[styles.instruction, { borderLeftColor: palette.strong }]}>
         <Text style={styles.instructionText}>{session.exercise.instruction}</Text>
+        <IconButton
+          icon={SpeakerHigh}
+          label="Répéter la consigne"
+          onPress={repeatInstruction}
+          size={48}
+          color={palette.dark}
+        />
       </View>
-      <ExerciseView key={session.roundIndex} exercise={session.exercise} status={session.status} onAnswer={answer} />
-      <FeedbackBanner status={session.status} />
-      {showsSolution(session.status) ? <Button label="Continuer" icon={ArrowRight} onPress={next} /> : null}
+      <ExerciseView key={session.roundIndex} exercise={session.exercise} status={boardStatus} onAnswer={answer} />
+      <ModalCard
+        label={dialogLabel}
+        visible={dialogVisible}
+        onClose={closeDialog}
+        footer={helpOpen ? <Button label="Reprendre le jeu" icon={ArrowRight} onPress={closeHelp} /> : undefined}
+      >
+        {helpOpen ? <GameHelpContent help={help} onClose={closeHelp} /> : null}
+        {feedbackOpen ? (
+          <RoundFeedbackContent
+            key={feedbackKey}
+            status={feedbackStatus}
+            exercise={session.exercise}
+            onContinue={next}
+            onRetry={() => setDismissedFeedback(feedbackKey)}
+          />
+        ) : null}
+        {phase === 'finished' && result ? (
+          <SessionSummaryContent
+            result={result}
+            level={level}
+            onExit={onExit}
+            onPlayLevel={onPlayLevel}
+            restart={restart}
+          />
+        ) : null}
+        {phase === 'saving' ? <ActivityIndicator testID="loading" size="large" color={colors.primary} /> : null}
+        {phase === 'error' ? (
+          <>
+            <Text style={styles.message}>Un petit souci est arrivé. On réessaie ?</Text>
+            <Button label="Réessayer" icon={ArrowsClockwise} onPress={restart} />
+          </>
+        ) : null}
+      </ModalCard>
     </Screen>
   );
 }
@@ -146,25 +162,20 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
 const styles = StyleSheet.create({
   message: { fontFamily: fonts.body, fontSize: fontSize.lead, textAlign: 'center', color: colors.ink },
   instruction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.md,
     borderLeftWidth: 6,
     backgroundColor: colors.surface,
     boxShadow: shadows.soft,
   },
-  instructionText: { fontFamily: fonts.displayMedium, fontSize: fontSize.lead, color: colors.ink, textAlign: 'center' },
-  summary: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg },
-  trophy: {
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: shadows.card,
+  instructionText: {
+    flex: 1,
+    fontFamily: fonts.displayMedium,
+    fontSize: fontSize.lead,
+    color: colors.ink,
+    textAlign: 'center',
   },
-  summaryText: { fontFamily: fonts.display, fontSize: fontSize.title, textAlign: 'center', color: colors.ink },
-  level: { fontFamily: fonts.displayMedium, fontSize: fontSize.lead },
-  hint: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  hintText: { fontFamily: fonts.body, fontSize: fontSize.body, color: colors.inkSoft, textAlign: 'center' },
 });

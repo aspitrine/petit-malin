@@ -49,6 +49,15 @@ describe('CategoryScreen', () => {
     expect(onBack).toHaveBeenCalled();
   });
 
+  it('only lists the games of the chosen school year', () => {
+    const { dependencies } = createTestDependencies({ games });
+    renderWithDependencies(
+      <CategoryScreen categoryId="logic" grade="GS" onSelectGame={vi.fn()} onBack={vi.fn()} />,
+      dependencies,
+    );
+    expect(screen.queryByRole('button', { name: 'Jeu A' })).toBeNull();
+  });
+
   it('reports unknown categories', () => {
     const { dependencies } = createTestDependencies({ games });
     renderWithDependencies(<CategoryScreen categoryId="nope" onSelectGame={vi.fn()} onBack={vi.fn()} />, dependencies);

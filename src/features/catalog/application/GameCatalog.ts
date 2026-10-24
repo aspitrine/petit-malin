@@ -1,4 +1,5 @@
 import { CATEGORIES } from '../domain/categories';
+import { type Grade, gradesOf } from '../domain/grades';
 import type { Category, CategoryId, GameDefinition } from '../domain/types';
 
 export class GameCatalog {
@@ -22,7 +23,7 @@ export class GameCatalog {
   }
 
   allGames(): GameDefinition[] {
-    return [...this.games.values()];
+    return [...this.games.values()].sort((a, b) => a.minAge - b.minAge);
   }
 
   findGame(id: string): GameDefinition | undefined {
@@ -37,8 +38,11 @@ export class GameCatalog {
     return game;
   }
 
-  gamesIn(categoryId: CategoryId): GameDefinition[] {
-    return this.allGames().filter((game) => game.category === categoryId);
+  /** The games of a category, only those meant for `grade` when one is chosen. */
+  gamesIn(categoryId: CategoryId, grade?: Grade): GameDefinition[] {
+    return this.allGames().filter(
+      (game) => game.category === categoryId && (grade === undefined || gradesOf(game).includes(grade)),
+    );
   }
 
   findCategory(id: string): Category | undefined {
@@ -46,7 +50,7 @@ export class GameCatalog {
   }
 
   /** Only categories that contain at least one game are shown to the child. */
-  playableCategories(): Category[] {
-    return this.categories.filter((category) => this.gamesIn(category.id).length > 0);
+  playableCategories(grade?: Grade): Category[] {
+    return this.categories.filter((category) => this.gamesIn(category.id, grade).length > 0);
   }
 }

@@ -2,8 +2,11 @@ import type { Difficulty, Exercise } from '@/features/exercises/domain/types';
 import type { RandomSource } from '@/shared/lib/random';
 import type { Visual } from '@/shared/visual/visual';
 
+import type { Grade } from './grades';
+
 export type CategoryId =
   | 'logic'
+  | 'code'
   | 'numbers'
   | 'measures'
   | 'geometry'
@@ -12,7 +15,8 @@ export type CategoryId =
   | 'writing'
   | 'grammar'
   | 'conjugation'
-  | 'vocabulary';
+  | 'vocabulary'
+  | 'world';
 
 export interface Category {
   readonly id: CategoryId;
@@ -24,12 +28,18 @@ export interface ExerciseGenerator<E extends Exercise = Exercise> {
   generate(difficulty: Difficulty, random: RandomSource): E;
 }
 
+export type TargetAge = 5 | 6 | 7 | 8 | 9 | 10;
+
 export interface GameDefinition {
+  /** Entry age for the first level, not a limit on the harder levels. */
+  readonly minAge: TargetAge;
   readonly id: string;
   readonly title: string;
   readonly description: string;
   /** Thumbnail shown on the game card. */
   readonly cover: Visual;
   readonly category: CategoryId;
+  /** School years the game is for; derived from `minAge` when absent (see `gradesOf`). */
+  readonly grades?: readonly Grade[];
   readonly generator: ExerciseGenerator;
 }

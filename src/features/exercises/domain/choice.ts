@@ -33,3 +33,12 @@ export function numberOption(value: number): ChoiceOption {
 export function textOption(value: string): ChoiceOption {
   return { id: value, display: text(value), accessibilityLabel: value };
 }
+
+/** Drawings have no name: they are read out by their place on screen ("Dessin 2"). */
+export function numbered(options: readonly ChoiceOption[], label: string): ChoiceOption[] {
+  return options.map((option, index) => ({
+    id: option.id,
+    display: option.display,
+    accessibilityLabel: `${label} ${index + 1}`,
+  }));
+}

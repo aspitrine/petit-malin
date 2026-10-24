@@ -30,6 +30,7 @@ export function choiceExercise(overrides: Partial<ChoiceExercise> = {}): ChoiceE
 export function createTestGame(overrides: Partial<GameDefinition> = {}): GameDefinition {
   let counter = 0;
   return {
+    minAge: 7,
     id: 'test-game',
     title: 'Jeu test',
     description: 'Un jeu pour les tests',

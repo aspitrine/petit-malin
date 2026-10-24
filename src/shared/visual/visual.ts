@@ -61,21 +61,6 @@ export const PICTURES = literals(
   'helicopter',
   'train',
   'tractor',
-  // Top-down Blender renders for the parking game.
-  'parking-car-red',
-  'parking-car-blue',
-  'parking-car-green',
-  'parking-car-yellow',
-  'parking-car-purple',
-  'parking-car-orange',
-  'parking-car-pink',
-  'parking-truck-red',
-  'parking-truck-blue',
-  'parking-truck-green',
-  'parking-truck-yellow',
-  'parking-truck-purple',
-  'parking-truck-orange',
-  'parking-truck-pink',
   // Nature & weather
   'sun',
   'moon',
@@ -114,6 +99,10 @@ export type ShapeKind = (typeof SHAPE_KINDS)[number];
 
 export const TINTS = literals('red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink');
 export type Tint = (typeof TINTS)[number];
+
+/** Flat drawings made in code (characters and props of the logic games). */
+export const DRAWINGS = literals('robot', 'dancer', 'beaver', 'parcel', 'train', 'chest', 'car');
+export type DrawingId = (typeof DRAWINGS)[number];
 
 export type Operator = 'plus' | 'minus' | 'times' | 'divide' | 'equals' | 'unknown';
 
@@ -155,7 +144,101 @@ export type Visual =
   /** Euro coins and notes, values in cents (50 = 50 c, 200 = 2 €, 1000 = 10 € note). */
   | { readonly kind: 'money'; readonly values: readonly number[] }
   /** A figure coloured on squared paper, its outline drawn thick (areas and perimeters). */
-  | { readonly kind: 'squares'; readonly cols: number; readonly rows: number; readonly cells: readonly Square[] };
+  | { readonly kind: 'squares'; readonly cols: number; readonly rows: number; readonly cells: readonly Square[] }
+  /** A flat vector drawing (see `drawings/`). */
+  | { readonly kind: 'drawing'; readonly drawing: DrawingId }
+  /**
+   * An angle of `degrees`, its first arm turned `rotation` degrees anticlockwise from the right;
+   * `arm` scales the arms' length (a long arm does not make a big angle).
+   */
+  | { readonly kind: 'angle'; readonly degrees: number; readonly rotation: number; readonly arm: number }
+  /** A solid drawn in perspective, hidden edges dashed. */
+  | { readonly kind: 'solid'; readonly solid: SolidKind }
+  /** A grid with lettered columns and numbered rows ("B3"), some cells marked. */
+  | {
+      readonly kind: 'coordinates';
+      readonly cols: number;
+      readonly rows: number;
+      readonly marks: readonly CoordinateMark[];
+    }
+  /** A robot board: the robot, a star, rocks, painted cells and lettered cells ("Où arrive le robot ?"). */
+  | ({ readonly kind: 'board' } & Board)
+  /** A program as a column of instruction blocks; nested lines are indented. */
+  | { readonly kind: 'program'; readonly lines: readonly ProgramLine[] }
+  /** Binary cards (16, 8, 4, 2, 1 dots), most significant first; a card turned over shows no dot. */
+  | { readonly kind: 'binary'; readonly bits: readonly boolean[] }
+  /** The trace of a drawing turtle: a polyline on squared paper, starting at the first point. */
+  | { readonly kind: 'turtle'; readonly points: readonly Square[] }
+  /** Houses linked by muddy roads; each road shows how many paving stones it needs. */
+  | { readonly kind: 'graph'; readonly nodes: readonly GraphNode[]; readonly edges: readonly GraphEdge[] }
+  /** A sorting network: numbers enter on the left, each comparator sends the smaller one up. */
+  | {
+      readonly kind: 'network';
+      readonly inputs: readonly number[];
+      readonly comparators: readonly Comparator[];
+    }
+  /** Columns of coloured crates, the crane above column `crane`. */
+  | { readonly kind: 'stacks'; readonly stacks: readonly (readonly Tint[])[]; readonly crane: number };
+
+export type Heading = 'up' | 'down' | 'left' | 'right';
+
+export interface Board {
+  readonly cols: number;
+  readonly rows: number;
+  readonly robot?: Square;
+  readonly star?: Square;
+  readonly rocks: readonly Square[];
+  readonly paint: readonly PaintedSquare[];
+  readonly labels: readonly LabelledSquare[];
+}
+
+export interface PaintedSquare extends Square {
+  readonly tint: Tint;
+}
+
+export interface LabelledSquare extends Square {
+  readonly label: string;
+}
+
+/** A block of a program: a keyword or a word, an arrow, a colour or a picture. */
+export type ProgramToken =
+  | { readonly kind: 'keyword'; readonly text: string }
+  | { readonly kind: 'word'; readonly text: string }
+  | { readonly kind: 'arrow'; readonly heading: Heading }
+  | { readonly kind: 'tint'; readonly tint: Tint }
+  | { readonly kind: 'picture'; readonly picture: PictureId };
+
+export interface ProgramLine {
+  readonly indent: number;
+  readonly tokens: readonly ProgramToken[];
+}
+
+/** Position on a 100 × 100 canvas. */
+export interface GraphNode {
+  readonly x: number;
+  readonly y: number;
+  readonly label: string;
+}
+
+export interface GraphEdge {
+  readonly from: number;
+  readonly to: number;
+  readonly weight: number;
+}
+
+/** Compares wires `top` and `bottom` (top < bottom); comparators are drawn left to right. */
+export interface Comparator {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+export const SOLIDS = literals('cube', 'cuboid', 'pyramid', 'prism', 'cylinder', 'cone', 'sphere');
+export type SolidKind = (typeof SOLIDS)[number];
+
+/** A coloured cell, a piece of boat, or a shot (a cross). */
+export interface CoordinateMark extends Square {
+  readonly mark: 'cell' | 'boat' | 'shot';
+}
 
 /** A cell of squared paper, counted from the top-left corner. */
 export interface Square {
@@ -198,6 +281,15 @@ export const numberLine = (
   marked: number,
 ): Visual => ({ kind: 'numberLine', ...range, labels, marked });
 
+export const angle = (degrees: number, rotation = 0, arm = 1): Visual => ({ kind: 'angle', degrees, rotation, arm });
+export const solid = (kind: SolidKind): Visual => ({ kind: 'solid', solid: kind });
+export const coordinates = (cols: number, rows: number, marks: readonly CoordinateMark[]): Visual => ({
+  kind: 'coordinates',
+  cols,
+  rows,
+  marks,
+});
+
 export const fraction = (form: FractionShape, parts: number, shaded: number): Visual => ({
   kind: 'fraction',
   shape: form,
@@ -211,7 +303,11 @@ export const graphemes = (parts: readonly Grapheme[]): Visual => ({ kind: 'graph
 
 /** Every picture a visual needs, used to check that all illustrations exist. */
 export function picturesOf(visual: Visual): PictureId[] {
-  return visual.kind === 'picture' || visual.kind === 'groups' ? [visual.picture] : [];
+  if (visual.kind === 'picture' || visual.kind === 'groups') return [visual.picture];
+  if (visual.kind !== 'program') return [];
+  return visual.lines.flatMap((line) =>
+    line.tokens.flatMap((token) => (token.kind === 'picture' ? [token.picture] : [])),
+  );
 }
 
 export const squares = (cols: number, rows: number, cells: readonly Square[]): Visual => ({
@@ -220,3 +316,33 @@ export const squares = (cols: number, rows: number, cells: readonly Square[]): V
   rows,
   cells,
 });
+
+export const drawing = (id: DrawingId): Visual => ({ kind: 'drawing', drawing: id });
+
+export const board = (value: Board): Visual => ({ kind: 'board', ...value });
+export const program = (lines: readonly ProgramLine[]): Visual => ({ kind: 'program', lines });
+export const binary = (bits: readonly boolean[]): Visual => ({ kind: 'binary', bits });
+export const turtle = (points: readonly Square[]): Visual => ({ kind: 'turtle', points });
+export const graph = (nodes: readonly GraphNode[], edges: readonly GraphEdge[]): Visual => ({
+  kind: 'graph',
+  nodes,
+  edges,
+});
+export const network = (inputs: readonly number[], comparators: readonly Comparator[]): Visual => ({
+  kind: 'network',
+  inputs,
+  comparators,
+});
+export const stacks = (columns: readonly (readonly Tint[])[], crane: number): Visual => ({
+  kind: 'stacks',
+  stacks: columns,
+  crane,
+});
+
+/** Builders for program lines: `line(1, keyword('si'), tint('red'))`. */
+export const line = (indent: number, ...tokens: readonly ProgramToken[]): ProgramLine => ({ indent, tokens });
+export const keyword = (value: string): ProgramToken => ({ kind: 'keyword', text: value });
+export const word = (value: string | number): ProgramToken => ({ kind: 'word', text: String(value) });
+export const arrow = (heading: Heading): ProgramToken => ({ kind: 'arrow', heading });
+export const tintToken = (value: Tint): ProgramToken => ({ kind: 'tint', tint: value });
+export const pictureToken = (id: PictureId): ProgramToken => ({ kind: 'picture', picture: id });

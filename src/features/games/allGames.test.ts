@@ -4,6 +4,10 @@ import { CATEGORIES } from '@/features/catalog/domain/categories';
 import type { GameDefinition } from '@/features/catalog/domain/types';
 import { evaluateAnswer } from '@/features/exercises/domain/evaluate';
 import { cellKey, shortestPath, isInside, samePosition } from '@/features/exercises/domain/grid';
+import { solveBridges } from '@/features/exercises/domain/logic/bridges';
+import { solveDebug } from '@/features/exercises/domain/logic/debug';
+import { solveTrain } from '@/features/exercises/domain/logic/train';
+import { solveTreasure } from '@/features/exercises/domain/logic/treasure';
 import { cellsOf, HERO_ID, isSolved, solveParking } from '@/features/exercises/domain/parking';
 import {
   DIFFICULTIES,
@@ -27,6 +31,20 @@ const SEED_COUNT: Partial<Record<string, number>> = { parking: 12 };
 
 function solutionOf(exercise: Exercise): Answer {
   switch (exercise.kind) {
+    case 'dance':
+      return { kind: 'dance', motif: exercise.motif, repetitions: exercise.repetitions };
+    case 'factory':
+      return { kind: 'factory', rules: exercise.rules, leftOnMatch: exercise.leftOnMatch };
+    case 'bridge':
+      return { kind: 'bridge', moves: solveBridges(exercise) ?? [] };
+    case 'debug':
+      return { kind: 'debug', program: solveDebug(exercise) ?? [] };
+    case 'code':
+      return { kind: 'code', program: exercise.solution };
+    case 'train':
+      return { kind: 'train', wagons: solveTrain(exercise) };
+    case 'treasure':
+      return { kind: 'treasure', guesses: solveTreasure(exercise) };
     case 'choice':
       return { kind: 'choice', optionId: exercise.correctOptionId };
     case 'path':
@@ -117,6 +135,20 @@ function parkingProblems(exercise: ParkingExercise): string[] {
 
 function kindProblems(exercise: Exercise): string[] {
   switch (exercise.kind) {
+    case 'dance':
+      return exercise.motif.length > 0 ? [] : ['empty dance'];
+    case 'factory':
+      return exercise.rules.every((rule) => exercise.options.includes(rule)) ? [] : ['missing factory rule'];
+    case 'bridge':
+      return solveBridges(exercise) === null ? ['unreachable river bank'] : [];
+    case 'debug':
+      return solveDebug(exercise) === null ? ['unrepairable program'] : [];
+    case 'code':
+      return pathProblems({ ...exercise, kind: 'path', maxMoves: 0 });
+    case 'train':
+      return new Set(exercise.wagons).size === exercise.wagons.length ? [] : ['duplicate wagon'];
+    case 'treasure':
+      return solveTreasure(exercise).length <= exercise.maxGuesses ? [] : ['too few guesses'];
     case 'choice':
       return choiceProblems(exercise);
     case 'path':
@@ -142,6 +174,8 @@ describe('default games', () => {
     const ids = DEFAULT_GAMES.map((game) => game.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const game of DEFAULT_GAMES) {
+      expect(game.minAge).toBeGreaterThanOrEqual(5);
+      expect(game.minAge).toBeLessThanOrEqual(10);
       expect(CATEGORIES.map((category) => category.id)).toContain(game.category);
     }
   });

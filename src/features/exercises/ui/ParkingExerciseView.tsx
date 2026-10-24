@@ -5,22 +5,21 @@ import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-na
 import { categoryPalette } from '@/features/catalog/ui/categoryPalette';
 import { Button } from '@/shared/ui/Button';
 import { IconButton } from '@/shared/ui/IconButton';
-import { NATIVE_DRIVER, quad } from '@/shared/ui/motion';
+import { NATIVE_DRIVER, quad, sine, useReducedMotion } from '@/shared/ui/motion';
 import { useScreenScale } from '@/shared/ui/screenLayout';
 import { colors, fonts, fontSize, radius, shadows, spacing } from '@/shared/ui/theme';
+import { VehicleDrawing, type VehicleMood } from '@/shared/visual/drawings/VehicleDrawing';
 import type { Tint } from '@/shared/visual/visual';
 
 import { applyMove, HERO_ID, isSolved, slideRange } from '../domain/parking';
 import type { ParkingExercise, ParkingMove, Vehicle } from '../domain/types';
 import { isInteractive, type ExerciseViewProps } from './types';
-import { VehicleSprite } from './VehicleSprite';
 
 const BOARD_WIDTH = 320;
 const PADDING = spacing.sm;
 const GAP = 4;
 /** Time the hero takes to drive out before the round is validated. */
 export const EXIT_MS = 700;
-const SLIDE_MS = 180;
 
 const palette = categoryPalette.logic;
 const BLOCKER_TINTS: readonly Tint[] = ['blue', 'green', 'yellow', 'purple', 'orange', 'pink'];
@@ -82,6 +81,65 @@ function dragResponder(state: DragState, position: Animated.ValueXY) {
   });
 }
 
+/** Grey puffs left behind by the red car as it drives away. */
+function Exhaust({ size }: { readonly size: number }) {
+  const reduced = useReducedMotion();
+  const [puff] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduced) return undefined;
+    const animation = Animated.timing(puff, { toValue: 1, duration: EXIT_MS, useNativeDriver: NATIVE_DRIVER });
+    animation.start();
+    return () => animation.stop();
+  }, [puff, reduced]);
+  return (
+    <View testID="exhaust" pointerEvents="none" style={[styles.exhaust, { top: size * 0.3, left: -size * 0.5 }]}>
+      {[0, 1, 2].map((index) => (
+        <Animated.View
+          key={index}
+          style={[
+            styles.puff,
+            {
+              width: size * (0.22 + index * 0.08),
+              height: size * (0.22 + index * 0.08),
+              opacity: puff.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.8, 0] }),
+              transform: [
+                { translateX: puff.interpolate({ inputRange: [0, 1], outputRange: [0, -size * (0.4 + index * 0.3)] }) },
+              ],
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** The exit barrier: it lifts once the way is free. */
+function Barrier({ open, top, height }: { readonly open: boolean; readonly top: number; readonly height: number }) {
+  const reduced = useReducedMotion();
+  const [lift] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduced) {
+      lift.setValue(open ? 1 : 0);
+      return undefined;
+    }
+    const animation = Animated.spring(lift, { toValue: open ? 1 : 0, friction: 5, useNativeDriver: NATIVE_DRIVER });
+    animation.start();
+    return () => animation.stop();
+  }, [lift, open, reduced]);
+  const rotate = lift.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-80deg'] });
+  return (
+    <Animated.View
+      testID={open ? 'barrier-open' : 'barrier'}
+      pointerEvents="none"
+      style={[styles.barrier, { top: top - 4, height: height + 8, transform: [{ rotate }] }]}
+    >
+      {[0, 1, 2, 3].map((index) => (
+        <View key={index} style={[styles.stripe, index % 2 === 0 && styles.stripeRed]} />
+      ))}
+    </Animated.View>
+  );
+}
+
 interface VehicleViewProps {
   readonly vehicle: Vehicle;
   readonly tint: Tint;
@@ -89,13 +147,25 @@ interface VehicleViewProps {
   readonly range: { min: number; max: number };
   readonly selected: boolean;
   readonly leaving: boolean;
+  readonly mood: VehicleMood;
   readonly disabled: boolean;
   /** Stable callbacks (they take the vehicle id), so a drag keeps its responder across renders. */
   readonly onSelect: (vehicleId: string) => void;
   readonly onSlide: (vehicleId: string, delta: number) => void;
 }
 
-function VehicleView({ vehicle, tint, cell, range, selected, leaving, disabled, onSelect, onSlide }: VehicleViewProps) {
+function VehicleView({
+  vehicle,
+  tint,
+  cell,
+  range,
+  selected,
+  leaving,
+  mood,
+  disabled,
+  onSelect,
+  onSlide,
+}: VehicleViewProps) {
   const scale = useScreenScale();
   const pitch = cell + GAP;
   const horizontal = vehicle.axis === 'horizontal';
@@ -104,15 +174,37 @@ function VehicleView({ vehicle, tint, cell, range, selected, leaving, disabled, 
   const [position] = useState(() => new Animated.ValueXY({ x, y }));
 
   useEffect(() => {
-    const slide = Animated.timing(position, {
-      toValue: { x, y },
-      duration: leaving ? EXIT_MS : SLIDE_MS,
-      easing: leaving ? Easing.in(quad) : Easing.out(quad),
-      useNativeDriver: NATIVE_DRIVER,
-    });
+    // A slide ends with a little bounce; the red car speeds up as it drives away.
+    const slide = leaving
+      ? Animated.timing(position, {
+          toValue: { x, y },
+          duration: EXIT_MS,
+          easing: Easing.in(quad),
+          useNativeDriver: NATIVE_DRIVER,
+        })
+      : Animated.spring(position, { toValue: { x, y }, friction: 6, tension: 140, useNativeDriver: NATIVE_DRIVER });
     slide.start();
     return () => slide.stop();
   }, [position, x, y, leaving]);
+
+  const reduced = useReducedMotion();
+  const [pulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!selected || reduced) {
+      pulse.setValue(0);
+      return undefined;
+    }
+    const half = { duration: 420, easing: Easing.inOut(sine), useNativeDriver: NATIVE_DRIVER };
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { ...half, toValue: 1 }),
+        Animated.timing(pulse, { ...half, toValue: 0 }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, selected, reduced]);
+  const grow = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] });
 
   const { min, max } = range;
   const id = vehicle.id;
@@ -149,11 +241,19 @@ function VehicleView({ vehicle, tint, cell, range, selected, leaving, disabled, 
         {
           width: horizontal ? long : cell,
           height: horizontal ? cell : long,
-          transform: [{ translateX: position.x }, { translateY: position.y }],
+          transform: [{ translateX: position.x }, { translateY: position.y }, { scale: grow }],
         },
       ]}
     >
-      <VehicleSprite length={vehicle.length} tint={tint} horizontal={horizontal} cell={cell} long={long} />
+      {leaving ? <Exhaust size={cell} /> : null}
+      <VehicleDrawing
+        length={vehicle.length}
+        tint={tint}
+        width={horizontal ? long : cell}
+        height={horizontal ? cell : long}
+        vertical={!horizontal}
+        mood={mood}
+      />
       {selected ? <View pointerEvents="none" style={styles.selection} /> : null}
     </Animated.View>
   );
@@ -229,8 +329,9 @@ export function ParkingExerciseView({ exercise, status, onAnswer }: ExerciseView
           />
         ))}
         <View testID="parking-exit" style={[styles.exit, { top: exitTop, height: cell }]}>
-          <SignOut size={22} weight="bold" color={colors.surface} />
+          <SignOut size={20} weight="bold" color={colors.surface} />
         </View>
+        <Barrier open={solved} top={exitTop} height={cell} />
         {vehicles.map((vehicle, index) => (
           <VehicleView
             key={vehicle.id}
@@ -240,6 +341,7 @@ export function ParkingExerciseView({ exercise, status, onAnswer }: ExerciseView
             range={slideRange(board, vehicle.id)}
             selected={vehicle.id === selectedId}
             leaving={solved && vehicle.id === HERO_ID}
+            mood={solved ? 'happy' : 'idle'}
             disabled={!interactive}
             onSelect={setSelectedId}
             onSlide={slide}
@@ -293,6 +395,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  barrier: {
+    position: 'absolute',
+    right: PADDING - 6,
+    width: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: colors.ink,
+    transformOrigin: 'top',
+    zIndex: 3,
+  },
+  stripe: { flex: 1, backgroundColor: colors.surface },
+  stripeRed: { backgroundColor: colors.danger },
+  exhaust: { position: 'absolute', flexDirection: 'row', alignItems: 'center' },
+  puff: { position: 'absolute', borderRadius: 999, backgroundColor: '#C9C5D6' },
   vehicle: {
     position: 'absolute',
     left: 0,

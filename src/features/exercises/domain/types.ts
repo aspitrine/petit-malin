@@ -40,7 +40,7 @@ export interface ChoiceOption {
 
 /** Pick the right answer among a few options. Used by most games. */
 /** Fields shared by every exercise. */
-interface ExerciseBase {
+export interface ExerciseBase {
   /** Shown on screen and read aloud. */
   readonly instruction: string;
   /** Read aloud instead of `instruction` when the text must not be shown (e.g. a dictation). */
@@ -136,13 +136,114 @@ export interface ParkingExercise extends ExerciseBase {
   readonly minMoves: number;
 }
 
+export type DanceAction = 'hop' | 'turn' | 'clap' | 'left' | 'right';
+
+export interface DanceExercise extends ExerciseBase {
+  readonly kind: 'dance';
+  readonly motif: readonly DanceAction[];
+  readonly repetitions: number;
+}
+
+export type ParcelShape = 'circle' | 'square' | 'triangle';
+export type ParcelColor = 'red' | 'blue' | 'yellow';
+export interface Parcel {
+  readonly shape: ParcelShape;
+  readonly color: ParcelColor;
+}
+export type FactoryRule = 'red' | 'blue' | 'yellow' | 'circle' | 'square' | 'triangle' | 'red-circle' | 'blue-square';
+
+export interface FactoryExercise extends ExerciseBase {
+  readonly kind: 'factory';
+  /** Every station splits parcels into yes/no bins, then passes them to the next station. */
+  readonly rules: readonly FactoryRule[];
+  readonly leftOnMatch: readonly boolean[];
+  readonly options: readonly FactoryRule[];
+  readonly parcels: readonly Parcel[];
+}
+
+export interface BridgeEdge {
+  readonly from: number;
+  readonly to: number;
+}
+export interface BridgeMove extends BridgeEdge {
+  readonly action: 'place' | 'take' | 'walk';
+}
+export interface BridgeExercise extends ExerciseBase {
+  readonly kind: 'bridge';
+  readonly islands: readonly Position[];
+  readonly start: number;
+  readonly target: number;
+  /** Planks lying between stumps at the start; the beaver moves them one at a time. */
+  readonly planks: readonly BridgeEdge[];
+}
+
+export interface DebugExercise extends ExerciseBase {
+  readonly kind: 'debug';
+  readonly cols: number;
+  readonly rows: number;
+  readonly start: Position;
+  readonly target: Position;
+  readonly obstacles: readonly Position[];
+  readonly program: readonly Direction[];
+}
+
+/** `step` moves one cell, `slide` keeps going until the next cell is blocked, `call` runs the procedure P1. */
+export type CodeBlock = 'step' | 'slide' | 'call';
+
+export type CodeInstruction =
+  | { readonly op: 'step'; readonly direction: Direction }
+  | { readonly op: 'slide'; readonly direction: Direction }
+  | { readonly op: 'call' };
+
+export interface CodeProgram {
+  readonly main: readonly CodeInstruction[];
+  /** P1: a procedure the main program calls; it cannot call itself. */
+  readonly procedure: readonly CodeInstruction[];
+}
+
+/** Program the robot with a few blocks only: loops ("jusqu'au bout") and procedures keep the program short. */
+export interface CodeExercise extends ExerciseBase {
+  readonly kind: 'code';
+  readonly cols: number;
+  readonly rows: number;
+  readonly start: Position;
+  readonly target: Position;
+  readonly obstacles: readonly Position[];
+  readonly blocks: readonly CodeBlock[];
+  readonly maxMain: number;
+  /** 0 when the game has no procedure. */
+  readonly maxProcedure: number;
+  /** One program that works, shown when the answer is revealed. */
+  readonly solution: CodeProgram;
+}
+
+export interface TrainExercise extends ExerciseBase {
+  readonly kind: 'train';
+  readonly wagons: readonly number[];
+}
+
+export interface TreasureExercise extends ExerciseBase {
+  readonly kind: 'treasure';
+  readonly first: number;
+  readonly count: number;
+  readonly target: number;
+  readonly maxGuesses: number;
+}
+
 export type Exercise =
   | ChoiceExercise
   | PathExercise
   | SpellingExercise
   | OrderExercise
   | GridExercise
-  | ParkingExercise;
+  | ParkingExercise
+  | DanceExercise
+  | FactoryExercise
+  | BridgeExercise
+  | DebugExercise
+  | CodeExercise
+  | TrainExercise
+  | TreasureExercise;
 export type ExerciseKind = Exercise['kind'];
 
 export type Answer =
@@ -151,4 +252,11 @@ export type Answer =
   | { readonly kind: 'spelling'; readonly letters: readonly string[] }
   | { readonly kind: 'order'; readonly pieces: readonly string[] }
   | { readonly kind: 'grid'; readonly cells: readonly Position[] }
-  | { readonly kind: 'parking'; readonly moves: readonly ParkingMove[] };
+  | { readonly kind: 'parking'; readonly moves: readonly ParkingMove[] }
+  | { readonly kind: 'dance'; readonly motif: readonly DanceAction[]; readonly repetitions: number }
+  | { readonly kind: 'factory'; readonly rules: readonly FactoryRule[]; readonly leftOnMatch: readonly boolean[] }
+  | { readonly kind: 'bridge'; readonly moves: readonly BridgeMove[] }
+  | { readonly kind: 'debug'; readonly program: readonly Direction[] }
+  | { readonly kind: 'code'; readonly program: CodeProgram }
+  | { readonly kind: 'train'; readonly wagons: readonly number[] }
+  | { readonly kind: 'treasure'; readonly guesses: readonly number[] };

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { at, last, literals } from './collections';
+import { at, last, literals, reversed } from './collections';
 
 describe('collections', () => {
   it('keeps literal values', () => {
     expect(literals('a', 'b')).toEqual(['a', 'b']);
+  });
+
+  it('reverses a copy', () => {
+    const items = [1, 2, 3];
+    expect(reversed(items)).toEqual([3, 2, 1]);
+    expect(items).toEqual([1, 2, 3]);
   });
 
   it('reads elements within bounds', () => {

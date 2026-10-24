@@ -31,6 +31,20 @@ describe('HomeScreen', () => {
     expect(await screen.findByText('3')).toBeTruthy();
   });
 
+  it('filters categories by school year and keeps the year when opening one', () => {
+    const { dependencies } = createTestDependencies({ games });
+    const onSelectCategory = vi.fn();
+    renderWithDependencies(<HomeScreen onSelectCategory={onSelectCategory} onOpenParents={vi.fn()} />, dependencies);
+    expect(screen.getByRole('radio', { name: 'Toutes les classes' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('radio', { name: 'Classe de CM2' }));
+    expect(screen.getByRole('radio', { name: 'Classe de CM2' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Sons' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Logique' }));
+    expect(onSelectCategory).toHaveBeenCalledWith('logic', 'CM2');
+    fireEvent.click(screen.getByRole('radio', { name: 'Toutes les classes' }));
+    expect(screen.getByRole('button', { name: 'Sons' })).toBeTruthy();
+  });
+
   it('navigates to a category and to the parents area', () => {
     const { dependencies } = createTestDependencies({ games });
     const onSelectCategory = vi.fn();
@@ -41,7 +55,7 @@ describe('HomeScreen', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Sons' }));
     fireEvent.click(screen.getByRole('button', { name: 'Espace parents' }));
-    expect(onSelectCategory).toHaveBeenCalledWith('sounds');
+    expect(onSelectCategory).toHaveBeenCalledWith('sounds', undefined);
     expect(onOpenParents).toHaveBeenCalled();
   });
 });

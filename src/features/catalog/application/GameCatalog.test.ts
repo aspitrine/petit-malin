@@ -17,6 +17,17 @@ describe('GameCatalog', () => {
     expect(catalog.getGame('sound-game')).toBe(sounds);
   });
 
+  it('orders games by entry age, keeps ties stable and never mutates its input', () => {
+    const older = createTestGame({ id: 'older', minAge: 9 });
+    const younger = createTestGame({ id: 'younger', minAge: 5 });
+    const sameAge = createTestGame({ id: 'same-age', minAge: 7 });
+    const input = [older, logic, younger, sameAge];
+    const sorted = new GameCatalog(input);
+    expect(sorted.allGames().map((game) => game.id)).toEqual(['younger', 'logic-game', 'same-age', 'older']);
+    expect(sorted.gamesIn('logic').map((game) => game.minAge)).toEqual([5, 7, 7, 9]);
+    expect(input.map((game) => game.id)).toEqual(['older', 'logic-game', 'younger', 'same-age']);
+  });
+
   it('throws when getting an unknown game', () => {
     expect(() => catalog.getGame('nope')).toThrow('Unknown game: nope');
   });
@@ -24,6 +35,14 @@ describe('GameCatalog', () => {
   it('filters games by category', () => {
     expect(catalog.gamesIn('logic')).toEqual([logic]);
     expect(catalog.gamesIn('writing')).toEqual([]);
+  });
+
+  it('filters games and categories by grade', () => {
+    expect(catalog.gamesIn('logic', 'CM2')).toEqual([logic]);
+    expect(catalog.gamesIn('sounds', 'CM2')).toEqual([]);
+    expect(catalog.gamesIn('sounds', 'CE2')).toEqual([sounds]);
+    expect(catalog.playableCategories('CM2').map((category) => category.id)).toEqual(['logic']);
+    expect(catalog.playableCategories('GS')).toEqual([]);
   });
 
   it('only exposes categories that have games', () => {

@@ -71,9 +71,9 @@ describe('ParkingExerciseView', () => {
     expect(screen.getByRole('button', { name: 'voiture verte' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'camion jaune' })).toBeTruthy();
     expect(screen.getByTestId('parking-exit')).toBeTruthy();
-    expect(within(screen.getByTestId(`vehicle-${HERO_ID}`)).getByTestId('picture-parking-car-red')).toBeTruthy();
-    expect(within(screen.getByTestId('vehicle-blocker')).getByTestId('picture-parking-car-green')).toBeTruthy();
-    expect(within(screen.getByTestId('vehicle-truck')).getByTestId('picture-parking-truck-yellow')).toBeTruthy();
+    expect(within(screen.getByTestId(`vehicle-${HERO_ID}`)).getByTestId('car-red')).toBeTruthy();
+    expect(within(screen.getByTestId('vehicle-blocker')).getByTestId('car-green')).toBeTruthy();
+    expect(within(screen.getByTestId('vehicle-truck')).getByTestId('truck-yellow')).toBeTruthy();
     expect(screen.getByText('0 coup')).toBeTruthy();
   });
 

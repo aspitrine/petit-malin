@@ -30,15 +30,23 @@ export const STEP_MS = 420;
 
 type CellContent = 'robot' | 'crash' | 'target' | 'rock' | 'empty';
 
-interface RobotState {
+export interface RobotState {
   readonly position: Position;
   readonly crashed: boolean;
 }
 
-function contentOf(exercise: PathExercise, cell: Position, robot: RobotState): CellContent {
+/** What the robot board needs: its size, its rocks and the star. */
+export interface RobotGrid {
+  readonly cols: number;
+  readonly rows: number;
+  readonly obstacles: readonly Position[];
+  readonly target: Position;
+}
+
+function contentOf(grid: RobotGrid, cell: Position, robot: RobotState): CellContent {
   if (samePosition(cell, robot.position)) return robot.crashed ? 'crash' : 'robot';
-  if (samePosition(cell, exercise.target)) return 'target';
-  if (isObstacle(exercise, cell)) return 'rock';
+  if (samePosition(cell, grid.target)) return 'target';
+  if (isObstacle(grid, cell)) return 'rock';
   return 'empty';
 }
 
@@ -52,7 +60,7 @@ const CELLS: Record<CellContent, (size: number) => ReactNode> = {
 };
 
 /** Index of the trail cell the robot stands on: it advances one cell every STEP_MS, then calls `onEnd`. */
-function useWalkStep(run: WalkResult | null, onEnd: () => void): number {
+export function useWalkStep(run: WalkResult | null, onEnd: () => void): number {
   const [progress, setProgress] = useState<{ run: WalkResult | null; step: number }>({ run: null, step: 0 });
   const step = progress.run === run ? progress.step : 0;
   const last = run ? run.trail.length - 1 : 0;
@@ -69,12 +77,6 @@ function useWalkStep(run: WalkResult | null, onEnd: () => void): number {
     return () => clearTimeout(timer);
   }, [run, step, last]);
   return step;
-}
-
-/** The robot looks towards its last horizontal move (right by default). */
-export function facingAfter(moves: readonly Direction[]): 'left' | 'right' {
-  const horizontal = moves.filter((move) => move === 'left' || move === 'right');
-  return horizontal[horizontal.length - 1] === 'left' ? 'left' : 'right';
 }
 
 interface RobotSpriteProps {
@@ -135,12 +137,64 @@ function RobotSprite({ x, y, size, facing, mood, crashed }: RobotSpriteProps) {
   );
 }
 
+/** The robot looks towards its last horizontal step along its trail (right by default). */
+export function facingAlong(trail: readonly Position[], step: number): 'left' | 'right' {
+  for (let index = Math.min(step, trail.length - 1); index > 0; index--) {
+    const delta = at(trail, index).col - at(trail, index - 1).col;
+    if (delta !== 0) return delta < 0 ? 'left' : 'right';
+  }
+  return 'right';
+}
+
+interface RobotBoardProps {
+  readonly grid: RobotGrid;
+  readonly run: WalkResult | null;
+  readonly step: number;
+  readonly robot: RobotState;
+  readonly mood: Mood;
+}
+
+/** The board, the cells already walked on, and the robot walking above them. */
+export function RobotBoard({ grid, run, step, robot, mood }: RobotBoardProps) {
+  const cellSize = (BOARD_WIDTH - spacing.sm * 2 - spacing.xs * (grid.cols - 1)) / grid.cols;
+  const spriteSize = cellSize * 0.78;
+  const offset = (index: number) => spacing.sm + index * (cellSize + spacing.xs) + (cellSize - spriteSize) / 2;
+  return (
+    <View testID="robot-grid" style={styles.board}>
+      {Array.from({ length: grid.rows }, (_row, row) => (
+        <View key={row} style={styles.row}>
+          {Array.from({ length: grid.cols }, (_col, col) => {
+            const cell = { col, row };
+            const visited = run?.trail.slice(0, step + 1).some((position) => samePosition(position, cell)) ?? false;
+            const content = contentOf(grid, cell, robot);
+            return (
+              <View
+                key={col}
+                testID={`cell-${col}-${row}-${content}`}
+                style={[styles.cell, { width: cellSize, height: cellSize }, visited && styles.visited]}
+              >
+                {CELLS[content](spriteSize)}
+              </View>
+            );
+          })}
+        </View>
+      ))}
+      <RobotSprite
+        x={offset(robot.position.col)}
+        y={offset(robot.position.row)}
+        size={spriteSize}
+        facing={run ? facingAlong(run.trail, step) : 'right'}
+        mood={mood}
+        crashed={robot.crashed}
+      />
+    </View>
+  );
+}
+
 export function PathExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<PathExercise>) {
   const [program, setProgram] = useState<Direction[]>([]);
   const [launched, setLaunched] = useState<{ moves: readonly Direction[] } | null>(null);
   const [pending, setPending] = useState<readonly Direction[] | null>(null);
-  const cellSize = (BOARD_WIDTH - spacing.sm * 2 - spacing.xs * (exercise.cols - 1)) / exercise.cols;
-
   const solution = useMemo(() => shortestPath(exercise, exercise.start, exercise.target) ?? [], [exercise]);
   const shownMoves = status === 'revealed' ? solution : launched?.moves;
   const run = useMemo(() => (shownMoves ? walk(exercise, exercise.start, shownMoves) : null), [exercise, shownMoves]);
@@ -160,8 +214,6 @@ export function PathExerciseView({ exercise, status, onAnswer }: ExerciseViewPro
 
   const interactive = isInteractive(status) && !walking;
   const full = program.length >= exercise.maxMoves;
-  const spriteSize = cellSize * 0.78;
-  const offset = (index: number) => spacing.sm + index * (cellSize + spacing.xs) + (cellSize - spriteSize) / 2;
 
   const launch = () => {
     setPending(program);
@@ -170,40 +222,13 @@ export function PathExerciseView({ exercise, status, onAnswer }: ExerciseViewPro
 
   return (
     <View style={styles.container}>
-      <View testID="robot-grid" style={styles.board}>
-        {Array.from({ length: exercise.rows }, (_row, row) => (
-          <View key={row} style={styles.row}>
-            {Array.from({ length: exercise.cols }, (_col, col) => {
-              const cell = { col, row };
-              const visited = run?.trail.slice(0, step + 1).some((position) => samePosition(position, cell)) ?? false;
-              const content = contentOf(exercise, cell, robot);
-              return (
-                <View
-                  key={col}
-                  testID={`cell-${col}-${row}-${content}`}
-                  style={[styles.cell, { width: cellSize, height: cellSize }, visited && styles.visited]}
-                >
-                  {CELLS[content](spriteSize)}
-                </View>
-              );
-            })}
-          </View>
-        ))}
-        <RobotSprite
-          x={offset(robot.position.col)}
-          y={offset(robot.position.row)}
-          size={spriteSize}
-          facing={facingAfter(shownMoves?.slice(0, step) ?? [])}
-          mood={mood}
-          crashed={robot.crashed}
-        />
-      </View>
+      <RobotBoard grid={exercise} run={run} step={step} robot={robot} mood={mood} />
 
       <View style={styles.programRow}>
         <View
           testID="robot-program"
           aria-label={`Programme : ${program.length} sur ${exercise.maxMoves} flèches`}
-          style={styles.program}
+          style={[styles.program, { height: Math.max(52, Math.ceil(exercise.maxMoves / 5) * 38 + spacing.sm * 2) }]}
         >
           {program.length === 0 ? <Text style={styles.placeholder}>Ajoute des flèches</Text> : null}
           {program.map((direction, index) => {

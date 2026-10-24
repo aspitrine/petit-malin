@@ -5,9 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { DependenciesProvider } from '@/core/DependenciesContext';
 import type { Difficulty } from '@/features/exercises/domain/types';
 import { InMemoryProgressRepository } from '@/features/progress/infrastructure/InMemoryProgressRepository';
-import { choiceExercise, createTestDependencies } from '@/test/testUtils';
+import { choiceExercise, createTestDependencies, createTestGame } from '@/test/testUtils';
 
-import { spokenInstruction, useGameSession } from './useGameSession';
+import { newSpeech, spokenInstruction, useGameSession } from './useGameSession';
 
 function setup(options: Parameters<typeof createTestDependencies>[0] = {}, level: Difficulty = 1) {
   const test = createTestDependencies(options);
@@ -59,6 +59,17 @@ describe('useGameSession', () => {
     await waitFor(() => expect(hook.result.current.phase).toBe('finished'));
     hook.rerender();
     expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read the same instruction again on the next question', () => {
+    const game = createTestGame({ generator: { generate: () => choiceExercise({ instruction: 'Choisis.' }) } });
+    const { hook, speech } = setup({ games: [game] });
+    act(() => hook.result.current.answer({ kind: 'choice', optionId: 'a' }));
+    speech.speak.mockClear();
+    act(() => hook.result.current.next());
+    expect(speech.speak).not.toHaveBeenCalled();
+    act(() => hook.result.current.repeatInstruction());
+    expect(speech.speak).toHaveBeenCalledWith('Choisis.');
   });
 
   it('repeats the instruction on demand', () => {
@@ -114,5 +125,25 @@ describe('spokenInstruction', () => {
 
   it('prefers the dedicated speech text', () => {
     expect(spokenInstruction(choiceExercise({ instruction: 'Écoute', speech: 'Écris chat' }))).toBe('Écris chat');
+  });
+});
+
+describe('newSpeech', () => {
+  it('reads the whole text for the first question', () => {
+    expect(newSpeech(null, 'Compte les pommes.')).toBe('Compte les pommes.');
+  });
+
+  it('stays silent when the instruction did not change', () => {
+    expect(newSpeech('Compte les pommes.', 'Compte les pommes.')).toBe('');
+  });
+
+  it('reads only the sentences that changed', () => {
+    expect(newSpeech('Complète la conversion. 3 m en cm.', 'Complète la conversion. 2 km en m.')).toBe('2 km en m.');
+  });
+
+  it('reads everything when the opening differs', () => {
+    expect(newSpeech('Écris le mot : chat. Je répète : chat.', 'Écris le mot : chien. Je répète : chien.')).toBe(
+      'Écris le mot : chien. Je répète : chien.',
+    );
   });
 });

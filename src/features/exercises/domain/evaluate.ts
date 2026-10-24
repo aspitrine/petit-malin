@@ -1,4 +1,11 @@
+import { isCodeSolution } from './code/program';
 import { sameCells, samePosition, walk } from './grid';
+import { isBridgeSolution } from './logic/bridges';
+import { isDanceSolution } from './logic/dance';
+import { isDebugSolution } from './logic/debug';
+import { isFactorySolution } from './logic/factory';
+import { isTrainSolution } from './logic/train';
+import { isTreasureSolution } from './logic/treasure';
 import { isParkingSolution } from './parking';
 import type { Answer, Direction, Exercise, PathExercise } from './types';
 
@@ -13,6 +20,20 @@ export function isPathSolution(exercise: PathExercise, moves: readonly Direction
 /** Exhaustive switch: adding an exercise kind fails compilation until it is evaluated here. */
 export function evaluateAnswer(exercise: Exercise, answer: Answer): boolean {
   switch (exercise.kind) {
+    case 'dance':
+      return answer.kind === 'dance' && isDanceSolution(exercise, answer.motif, answer.repetitions);
+    case 'factory':
+      return answer.kind === 'factory' && isFactorySolution(exercise, answer.rules, answer.leftOnMatch);
+    case 'bridge':
+      return answer.kind === 'bridge' && isBridgeSolution(exercise, answer.moves);
+    case 'debug':
+      return answer.kind === 'debug' && isDebugSolution(exercise, answer.program);
+    case 'code':
+      return answer.kind === 'code' && isCodeSolution(exercise, answer.program);
+    case 'train':
+      return answer.kind === 'train' && isTrainSolution(exercise, answer.wagons);
+    case 'treasure':
+      return answer.kind === 'treasure' && isTreasureSolution(exercise, answer.guesses);
     case 'choice':
       return answer.kind === 'choice' && answer.optionId === exercise.correctOptionId;
     case 'path':

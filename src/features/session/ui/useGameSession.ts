@@ -29,6 +29,21 @@ export function spokenInstruction(exercise: Exercise): string {
   return exercise.speech ?? exercise.instruction;
 }
 
+const sentences = (text: string) => text.split(/(?<=[.!?])\s+/);
+
+/**
+ * What is worth reading when moving from one question to the next: the sentences they open with alike are dropped,
+ * so an instruction repeated on every question is read only once. Empty when nothing changed.
+ */
+export function newSpeech(previous: string | null, next: string): string {
+  if (previous === null) return next;
+  const before = sentences(previous);
+  const after = sentences(next);
+  let shared = 0;
+  while (shared < after.length && before[shared] === after[shared]) shared++;
+  return after.slice(shared).join(' ');
+}
+
 export function useGameSession(gameId: string, level: Difficulty): GameSessionController {
   const { sessions, progress, speech } = useDependencies();
   // Lazy initial state: the first exercise is generated once, on mount.
@@ -46,10 +61,14 @@ export function useGameSession(gameId: string, level: Difficulty): GameSessionCo
     };
   }, [speech]);
 
-  // Read each new instruction aloud.
+  // Read each new instruction aloud, leaving out what the previous question already said.
   const { exercise } = session;
+  const lastSpoken = useRef<string | null>(null);
   useEffect(() => {
-    speech.speak(spokenInstruction(exercise));
+    const text = spokenInstruction(exercise);
+    const fresh = newSpeech(lastSpoken.current, text);
+    lastSpoken.current = text;
+    if (fresh !== '') speech.speak(fresh);
   }, [exercise, speech]);
 
   // Save progress once, as soon as the last round is played: leaving before the summary must not lose it.

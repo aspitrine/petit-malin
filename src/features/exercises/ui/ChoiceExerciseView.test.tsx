@@ -1,11 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { textOption } from '@/features/exercises/domain/choice';
 import type { ChoiceOption } from '@/features/exercises/domain/types';
 import type { SessionStatus } from '@/features/session/application/GameSessionService';
 import { choiceExercise } from '@/test/testUtils';
 
-import { ChoiceExerciseView, optionSizeOf } from './ChoiceExerciseView';
+import { ChoiceExerciseView, isPhraseChoice, optionSizeOf } from './ChoiceExerciseView';
 
 describe('ChoiceExerciseView', () => {
   it('renders the prompt, caption and options', () => {
@@ -55,6 +56,20 @@ describe('ChoiceExerciseView', () => {
 describe('optionSizeOf', () => {
   const option = (value: string) =>
     ({ id: value, display: { kind: 'text', text: value }, accessibilityLabel: value }) satisfies ChoiceOption;
+
+  it('writes long answers in full, one per line', () => {
+    const options = [textOption('qui ne peut pas être cassé'), textOption('qui casse tout')];
+    expect(isPhraseChoice(options)).toBe(true);
+    expect(isPhraseChoice([textOption('chevaux')])).toBe(false);
+    render(
+      <ChoiceExerciseView
+        exercise={choiceExercise({ options, correctOptionId: 'qui casse tout' })}
+        status="answering"
+        onAnswer={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('qui ne peut pas être cassé')).toBeTruthy();
+  });
 
   it('keeps big buttons for numbers and short words', () => {
     expect(optionSizeOf([option('12'), option('à')])).toBe(96);

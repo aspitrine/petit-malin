@@ -2,13 +2,24 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, radius, spacing } from '@/shared/ui/theme';
 
+import { AngleView } from './AngleView';
 import { BaseTenView } from './BaseTenView';
 import { ClockView } from './ClockView';
+import { BinaryView } from './code/BinaryView';
+import { BoardView } from './code/BoardView';
+import { GraphView } from './code/GraphView';
+import { NetworkView } from './code/NetworkView';
+import { ProgramView } from './code/ProgramView';
+import { StacksView } from './code/StacksView';
+import { TurtleView } from './code/TurtleView';
+import { CoordinatesView } from './CoordinatesView';
+import { DrawingView } from './drawings/DrawingView';
 import { FractionView } from './FractionView';
 import { MoneyView } from './MoneyView';
 import { NumberLineView } from './NumberLineView';
 import { PictureView } from './PictureView';
 import { ShapeView } from './ShapeView';
+import { SolidView } from './SolidView';
 import { SquaresView } from './SquaresView';
 import { SymbolView } from './SymbolView';
 import type { GraphemeRole, Visual } from './visual';
@@ -102,6 +113,39 @@ export function VisualView({ visual, size }: { visual: Visual; size: number }) {
       return <MoneyView values={visual.values} size={size} />;
     case 'squares':
       return <SquaresView cols={visual.cols} rows={visual.rows} cells={visual.cells} size={size} />;
+    case 'drawing':
+      return <DrawingView drawing={visual.drawing} size={size} />;
+    case 'angle':
+      return <AngleView degrees={visual.degrees} rotation={visual.rotation} arm={visual.arm} size={size} />;
+    case 'solid':
+      return <SolidView solid={visual.solid} size={size} />;
+    case 'coordinates':
+      return <CoordinatesView cols={visual.cols} rows={visual.rows} marks={visual.marks} size={size} />;
+    case 'board':
+      return (
+        <BoardView
+          cols={visual.cols}
+          rows={visual.rows}
+          rocks={visual.rocks}
+          paint={visual.paint}
+          labels={visual.labels}
+          size={size}
+          {...(visual.robot ? { robot: visual.robot } : {})}
+          {...(visual.star ? { star: visual.star } : {})}
+        />
+      );
+    case 'program':
+      return <ProgramView lines={visual.lines} size={size} />;
+    case 'binary':
+      return <BinaryView bits={visual.bits} size={size} />;
+    case 'turtle':
+      return <TurtleView points={visual.points} size={size} />;
+    case 'graph':
+      return <GraphView nodes={visual.nodes} edges={visual.edges} size={size} />;
+    case 'network':
+      return <NetworkView inputs={visual.inputs} comparators={visual.comparators} size={size} />;
+    case 'stacks':
+      return <StacksView stacks={visual.stacks} crane={visual.crane} size={size} />;
   }
 }
 

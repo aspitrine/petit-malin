@@ -19,6 +19,10 @@ export function OrderExerciseView({ exercise, status, onAnswer }: ExerciseViewPr
   const interactive = isInteractive(status);
   const length = exercise.solution.length;
 
+  const slotWidth = Math.max(
+    PIECE_HEIGHT,
+    Math.max(...exercise.tiles.map((piece) => piece.length)) * 15 + spacing.sm * 2 + 6,
+  );
   const placed = picked.map((index) => at(exercise.tiles, index));
   const slots = status === 'revealed' ? exercise.solution : Array.from({ length }, (_, index) => placed[index] ?? '');
 
@@ -48,7 +52,12 @@ export function OrderExerciseView({ exercise, status, onAnswer }: ExerciseViewPr
               aria-label={piece ? `Case ${index + 1} : ${piece}` : `Case ${index + 1} vide`}
               disabled={!interactive || !piece}
               onPress={() => remove(index)}
-              style={[styles.slot, piece !== '' && styles.slotFilled, status === 'correct' && styles.slotCorrect]}
+              style={[
+                styles.slot,
+                { width: slotWidth },
+                piece !== '' && styles.slotFilled,
+                status === 'correct' && styles.slotCorrect,
+              ]}
             >
               {piece ? <Text style={styles.piece}>{piece}</Text> : null}
             </Pressable>

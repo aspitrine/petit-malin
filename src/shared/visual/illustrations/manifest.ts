@@ -51,20 +51,6 @@ import moon from '../../../../assets/illustrations/moon.png';
 import mouse from '../../../../assets/illustrations/mouse.png';
 import orange from '../../../../assets/illustrations/orange.png';
 import owl from '../../../../assets/illustrations/owl.png';
-import parkingCarBlue from '../../../../assets/illustrations/parking-car-blue.png';
-import parkingCarGreen from '../../../../assets/illustrations/parking-car-green.png';
-import parkingCarOrange from '../../../../assets/illustrations/parking-car-orange.png';
-import parkingCarPink from '../../../../assets/illustrations/parking-car-pink.png';
-import parkingCarPurple from '../../../../assets/illustrations/parking-car-purple.png';
-import parkingCarRed from '../../../../assets/illustrations/parking-car-red.png';
-import parkingCarYellow from '../../../../assets/illustrations/parking-car-yellow.png';
-import parkingTruckBlue from '../../../../assets/illustrations/parking-truck-blue.png';
-import parkingTruckGreen from '../../../../assets/illustrations/parking-truck-green.png';
-import parkingTruckOrange from '../../../../assets/illustrations/parking-truck-orange.png';
-import parkingTruckPink from '../../../../assets/illustrations/parking-truck-pink.png';
-import parkingTruckPurple from '../../../../assets/illustrations/parking-truck-purple.png';
-import parkingTruckRed from '../../../../assets/illustrations/parking-truck-red.png';
-import parkingTruckYellow from '../../../../assets/illustrations/parking-truck-yellow.png';
 import pear from '../../../../assets/illustrations/pear.png';
 import pig from '../../../../assets/illustrations/pig.png';
 import pineapple from '../../../../assets/illustrations/pineapple.png';
@@ -151,20 +137,6 @@ export const ILLUSTRATIONS: Partial<Record<PictureId, ImageSourcePropType>> = {
   mouse,
   orange,
   owl,
-  'parking-car-blue': parkingCarBlue,
-  'parking-car-green': parkingCarGreen,
-  'parking-car-orange': parkingCarOrange,
-  'parking-car-pink': parkingCarPink,
-  'parking-car-purple': parkingCarPurple,
-  'parking-car-red': parkingCarRed,
-  'parking-car-yellow': parkingCarYellow,
-  'parking-truck-blue': parkingTruckBlue,
-  'parking-truck-green': parkingTruckGreen,
-  'parking-truck-orange': parkingTruckOrange,
-  'parking-truck-pink': parkingTruckPink,
-  'parking-truck-purple': parkingTruckPurple,
-  'parking-truck-red': parkingTruckRed,
-  'parking-truck-yellow': parkingTruckYellow,
   pear,
   pig,
   pineapple,

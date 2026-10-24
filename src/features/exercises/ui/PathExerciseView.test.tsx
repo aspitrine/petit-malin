@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PathExercise } from '../domain/types';
-import { facingAfter, PathExerciseView, STEP_MS } from './PathExerciseView';
+import { facingAlong, PathExerciseView, STEP_MS } from './PathExerciseView';
 
 const exercise: PathExercise = {
   kind: 'path',
@@ -118,11 +118,25 @@ describe('PathExerciseView', () => {
   });
 });
 
-describe('facingAfter', () => {
-  it('looks towards the last horizontal move, right by default', () => {
-    expect(facingAfter([])).toBe('right');
-    expect(facingAfter(['up', 'down'])).toBe('right');
-    expect(facingAfter(['left', 'up'])).toBe('left');
-    expect(facingAfter(['left', 'right', 'down'])).toBe('right');
+describe('facingAlong', () => {
+  it('looks towards the last horizontal step walked so far', () => {
+    const trail = [
+      { col: 1, row: 0 },
+      { col: 0, row: 0 },
+      { col: 0, row: 1 },
+      { col: 1, row: 1 },
+    ];
+    expect(facingAlong(trail, 0)).toBe('right');
+    expect(facingAlong(trail, 2)).toBe('left');
+    expect(facingAlong(trail, 3)).toBe('right');
+    expect(
+      facingAlong(
+        [
+          { col: 0, row: 0 },
+          { col: 0, row: 1 },
+        ],
+        1,
+      ),
+    ).toBe('right');
   });
 });

@@ -1,7 +1,9 @@
 import {
   BookOpenText,
+  CodeBlock,
   Books,
   Ear,
+  GlobeHemisphereWest,
   Hourglass,
   MathOperations,
   PencilLine,
@@ -17,6 +19,7 @@ import type { CategoryId } from '../domain/types';
 
 export const CATEGORY_ICONS: Record<CategoryId, ComponentType<IconProps>> = {
   logic: PuzzlePiece,
+  code: CodeBlock,
   numbers: MathOperations,
   measures: Ruler,
   geometry: Shapes,
@@ -26,4 +29,5 @@ export const CATEGORY_ICONS: Record<CategoryId, ComponentType<IconProps>> = {
   grammar: TextAa,
   conjugation: Hourglass,
   vocabulary: Books,
+  world: GlobeHemisphereWest,
 };

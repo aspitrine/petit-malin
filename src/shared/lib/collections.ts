@@ -21,3 +21,11 @@ export function at<T extends Defined>(items: readonly T[], index: number): T {
 export function last<T extends Defined>(items: readonly T[]): T {
   return at(items, items.length - 1);
 }
+
+/** A reversed copy (Hermes has no `toReversed`). */
+export function reversed<T>(items: readonly T[]): T[] {
+  return items.reduceRight<T[]>((copy, item) => {
+    copy.push(item);
+    return copy;
+  }, []);
+}

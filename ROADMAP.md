@@ -11,7 +11,10 @@ ligne dans le tableau du README) et que `npm run check` passe.
 - [x] Catégories `grammar` (Grammaire), `conjugation` (Conjugaison), `vocabulary` (Vocabulaire)
 - [x] Catégorie `measures` (Mesures)
 - [x] Catégorie `geometry` (Géométrie, y déplacer « Les formes »)
-- [ ] Catégorie `world` (Le monde)
+- [x] Catégorie `world` (Le monde)
+- [x] Catégorie `code` (Programmation) : y déplacer Le robot, Le garage des robots, La danse des robots, L’usine à colis
+- [x] Type d'exercice `code` : programme principal + sous-programme P1, blocs « jusqu’au bout »
+- [x] Visuels `board`, `program`, `binary`, `turtle`, `graph`, `network`, `stacks`
 - [x] Feature `src/features/grammar` : banque de phrases, de verbes (conjugueur), de mots par nature
 - [x] Visuel `clock` (horloge à aiguilles dessinée en code)
 - [x] Visuel `baseTen` (cubes, barres de 10, plaques de 100, cubes de 1 000, matériel Montessori)
@@ -20,7 +23,7 @@ ligne dans le tableau du README) et que `npm run check` passe.
 - [x] Visuel `coins` (pièces et billets en euros, dessinés en code)
 - [x] Type d'exercice `order` : remettre des tuiles en ordre (mots, nombres, images), généralise `spelling`
 - [x] Type d'exercice `grid` : colorier des cases (symétrie, aires, reproduction sur quadrillage)
-- [ ] Champ `grades` sur `GameDefinition` + filtre par classe
+- [x] Champ `grades` sur `GameDefinition` + filtre par classe (accueil : GS → CM2)
 
 ## CE1 / CE2
 
@@ -65,20 +68,20 @@ ligne dans le tableau du README) et que `npm run check` passe.
 
 ### Lecture
 
-- [ ] **Lis et trouve** (CE1–CE2) : phrase → bonne image ; court texte → question qui / où / quand
+- [x] **Lis et trouve** (CE1–CE2) : phrase → bonne image ; court texte → question qui / où / quand
 
 ### Le monde
 
-- [ ] **La frise du temps** (CE1–CE2) : ranger des images dans l'ordre chronologique (type `order`)
-- [ ] **Les états de l'eau** (CE2) : solide, liquide, gaz (illustrations Blender à créer)
-- [ ] **Qui mange quoi ?** (CE2) : régimes alimentaires, chaînes alimentaires (illustrations Blender à créer)
+- [x] **La frise du temps** (CE1–CE2) : ranger des images dans l'ordre chronologique (type `order`)
+- [x] **Les états de l'eau** (CE2) : solide, liquide, gaz (dessins vectoriels et images existantes)
+- [x] **Qui mange quoi ?** (CE2) : régimes alimentaires, chaînes alimentaires (dessins vectoriels et images existantes)
 
 ## CM1 / CM2
 
 ### Nombres et calcul
 
 - [x] **Les grands nombres** (CM1–CM2) : lire, écrire, décomposer jusqu'au milliard
-- [ ] **Les fractions** (CM1–CM2) : comparer, placer sur une droite, fractions décimales, somme de fractions
+- [x] **Les fractions** (CM1–CM2) : comparer, placer sur une droite, fractions décimales, somme de fractions
 - [x] **Les nombres décimaux** (CM1–CM2) : lire, comparer, ranger, placer, passer de la fraction décimale à l'écriture à virgule
 - [x] **Calcul éclair+** (CM1–CM2) : ×5, ×25, ×11, ÷10, ÷100, multiples et diviseurs, critères de divisibilité
 - [x] **La division** (CM1–CM2) : quotient et reste, estimation de l'ordre de grandeur
@@ -92,37 +95,62 @@ ligne dans le tableau du README) et que `npm run check` passe.
 
 ### Géométrie
 
-- [ ] **Les angles** (CM1–CM2) : aigu, droit, obtus ; comparer
-- [ ] **Les solides** (CM1–CM2) : faces, arêtes, sommets, patrons
-- [ ] **Bataille navale** (CM1–CM2) : repérage par coordonnées sur quadrillage
+- [x] **Les angles** (CM1–CM2) : aigu, droit, obtus ; comparer
+- [x] **Les solides** (CM1–CM2) : faces, arêtes, sommets, patrons
+- [x] **Bataille navale** (CM1–CM2) : repérage par coordonnées sur quadrillage
 
 ### Grammaire
 
-- [ ] **Les fonctions** (CM1–CM2) : sujet, COD, COI, attribut du sujet, compléments circonstanciels
-- [ ] **Les classes de mots** (CM1–CM2) : adverbe, préposition, conjonction de coordination
-- [ ] **Les phrases** (CM1–CM2) : types et formes (négative, exclamative), phrase simple / complexe
+- [x] **Les fonctions** (CM1–CM2) : sujet, COD, COI, attribut du sujet, compléments circonstanciels
+- [x] **Les classes de mots** (CM1–CM2) : adverbe, préposition, conjonction de coordination
+- [x] **Les phrases** (CM1–CM2) : types et formes (négative, exclamative), phrase simple / complexe
 
 ### Conjugaison
 
-- [ ] **La machine à conjuguer+** (CM1–CM2) : passé simple, plus-que-parfait, futur antérieur, conditionnel, impératif ; 2ᵉ et 3ᵉ groupes
+- [x] **La machine à conjuguer+** (CM1–CM2) : passé simple, plus-que-parfait, futur antérieur, conditionnel, impératif ; 2ᵉ et 3ᵉ groupes
 
 ### Écriture et orthographe
 
-- [ ] **Les homophones+** (CM1–CM2) : ce/se, c'est/s'est, la/là/l'a, leur/leurs, quel/qu'elle, -é/-er
-- [ ] **Le participe passé** (CM1–CM2) : accord avec être, puis avec avoir (COD placé avant)
-- [ ] **Les pluriels rusés** (CM1) : -al → -aux, -ou → -oux, mots composés
+- [x] **Les homophones+** (CM1–CM2) : ce/se, c'est/s'est, la/là/l'a, leur/leurs, quel/qu'elle, -é/-er
+- [x] **Le participe passé** (CM1–CM2) : accord avec être, puis avec avoir (COD placé avant)
+- [x] **Les pluriels rusés** (CM1) : -al → -aux, -ou → -oux, mots composés
 
 ### Vocabulaire
 
-- [ ] **Préfixes et suffixes** (CM1–CM2) : former des mots, deviner le sens
-- [ ] **Sens propre, sens figuré** (CM1–CM2) : expressions, niveaux de langue, champ lexical
+- [x] **Préfixes et suffixes** (CM1–CM2) : former des mots, deviner le sens
+- [x] **Sens propre, sens figuré** (CM1–CM2) : expressions, niveaux de langue, champ lexical
 
 ### Lecture
 
-- [ ] **Comprendre un texte** (CM1–CM2) : textes courts, questions d'inférence
+- [x] **Comprendre un texte** (CM1–CM2) : textes courts, questions d'inférence
 
 ### Le monde
 
-- [ ] **La grande frise** (CM1–CM2) : de la préhistoire à l'époque contemporaine
-- [ ] **Le système solaire** (CM1–CM2) : planètes, jour / nuit, saisons
-- [ ] **English words** (CE1–CM2) : vocabulaire anglais avec les images existantes
+- [x] **La grande frise** (CM1–CM2) : de la préhistoire à l'époque contemporaine
+- [x] **Le système solaire** (CM1–CM2) : planètes, jour / nuit, saisons
+- [x] **English words** (CE1–CM2) : vocabulaire anglais avec les images existantes
+
+## Programmation (GS → CM2)
+
+Programme officiel : coder des déplacements, lire puis écrire un algorithme simple (cycle 2), programmer un robot
+(cycle 3). Inspirations : Lightbot, Cargo-Bot, ScratchJr, Code.org, CS Unplugged.
+
+### Structures d'un programme
+
+- [x] **Le robot qui lit** (CP–CE1) : exécuter un programme dans sa tête
+- [x] **Quand je touche…** (CP–CE1) : programmation événementielle
+- [x] **Le robot jardinier** (CE2–CM1) : boucle « tant que la route est libre »
+- [x] **Les sous-programmes** (CE2–CM2) : procédure P1, décomposition
+- [x] **Le robot des couleurs** (CE2–CM2) : conditions si… sinon
+- [x] **La tortue dessine** (CM1–CM2) : boucles imbriquées
+- [x] **La boîte à billes** (CM1–CM2) : variables, affectation, trace d'exécution
+- [x] **La grue à caisses** (CM2) : état, boucles, lire un programme à l'envers
+
+### Informatique débranchée
+
+- [x] **Les cartes à points** (CE2–CM2) : nombres binaires
+- [x] **Le dessin en pixels** (CE1–CM1) : représenter une image, compression
+- [x] **Le tour de magie** (CM1–CM2) : parité, détection d'erreur
+- [x] **Les messages secrets** (CE2–CM2) : chiffre de César, clé
+- [x] **La ville boueuse** (CM1–CM2) : graphes, plus court chemin, arbre couvrant minimal
+- [x] **Le réseau de tri** (CE2–CM2) : tri en parallèle, comparaisons

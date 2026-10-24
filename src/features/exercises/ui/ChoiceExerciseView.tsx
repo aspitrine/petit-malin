@@ -25,6 +25,14 @@ const isWord = (option: ChoiceOption): boolean =>
 export const optionSizeOf = (options: readonly ChoiceOption[]): number =>
   options.some(isWord) ? WORD_OPTION_SIZE : OPTION_SIZE;
 
+/** Beyond this length an answer is a phrase ("qui ne peut pas être cassé"): one wide button per line. */
+const PHRASE_LENGTH = 12;
+
+const textOf = (option: ChoiceOption): string | null => (option.display.kind === 'text' ? option.display.text : null);
+
+export const isPhraseChoice = (options: readonly ChoiceOption[]): boolean =>
+  options.some((option) => (textOf(option)?.length ?? 0) > PHRASE_LENGTH);
+
 /** Characters bob to stay alive; diagrams that are read precisely (clock, ruler, squared paper) stay still. */
 const LIVELY: Record<Visual['kind'], boolean> = {
   picture: true,
@@ -39,12 +47,24 @@ const LIVELY: Record<Visual['kind'], boolean> = {
   fraction: false,
   money: false,
   squares: false,
+  drawing: true,
+  angle: false,
+  solid: false,
+  coordinates: false,
+  board: false,
+  program: false,
+  binary: false,
+  turtle: false,
+  graph: false,
+  network: false,
+  stacks: false,
 };
 
 export function ChoiceExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<ChoiceExercise>) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const interactive = isInteractive(status);
   const optionSize = optionSizeOf(exercise.options);
+  const phrases = isPhraseChoice(exercise.options);
 
   const stateOf = (option: ChoiceOption): OptionState => {
     if (showsSolution(status) && option.id === exercise.correctOptionId) return 'right';
@@ -73,7 +93,7 @@ export function ChoiceExerciseView({ exercise, status, onAnswer }: ExerciseViewP
         </View>
       ) : null}
       {exercise.caption === undefined ? null : <Text style={styles.caption}>{exercise.caption}</Text>}
-      <View style={styles.options}>
+      <View style={[styles.options, phrases && styles.phrases]}>
         {exercise.options.map((option) => {
           const state = stateOf(option);
           return (
@@ -87,14 +107,18 @@ export function ChoiceExerciseView({ exercise, status, onAnswer }: ExerciseViewP
               onPress={() => choose(option)}
               style={({ pressed }) => [
                 styles.option,
-                { minWidth: optionSize + spacing.lg, minHeight: optionSize + spacing.lg },
+                phrases ? styles.phrase : { minWidth: optionSize + spacing.lg, minHeight: optionSize + spacing.lg },
                 state === 'right' && styles.right,
                 state === 'wrong' && styles.wrong,
                 pressed && styles.pressed,
               ]}
             >
               <Reaction mood={MOODS[state]}>
-                <VisualView visual={option.display} size={optionSize} />
+                {phrases ? (
+                  <Text style={styles.phraseText}>{textOf(option)}</Text>
+                ) : (
+                  <VisualView visual={option.display} size={optionSize} />
+                )}
               </Reaction>
               {state === 'right' ? (
                 <View style={styles.badge}>
@@ -125,6 +149,9 @@ const styles = StyleSheet.create({
   },
   caption: { fontFamily: fonts.reading, fontSize: fontSize.title, color: colors.ink, textAlign: 'center' },
   options: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
+  phrases: { flexDirection: 'column', flexWrap: 'nowrap', alignSelf: 'stretch', alignItems: 'stretch' },
+  phrase: { alignSelf: 'stretch', minHeight: 64, paddingVertical: spacing.sm },
+  phraseText: { fontFamily: fonts.reading, fontSize: fontSize.title, color: colors.ink, textAlign: 'center' },
   option: {
     paddingHorizontal: spacing.md,
     borderRadius: radius.lg,
