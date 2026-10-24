@@ -6,7 +6,9 @@ import { isDebugSolution } from './logic/debug';
 import { isFactorySolution } from './logic/factory';
 import { isTrainSolution } from './logic/train';
 import { isTreasureSolution } from './logic/treasure';
+import { isMemorySolution } from './memory';
 import { isParkingSolution } from './parking';
+import { isSortSolution } from './sort';
 import type { Answer, Direction, Exercise, PathExercise } from './types';
 
 export function isPathSolution(exercise: PathExercise, moves: readonly Direction[]): boolean {
@@ -50,5 +52,9 @@ export function evaluateAnswer(exercise: Exercise, answer: Answer): boolean {
       return answer.kind === 'grid' && sameCells(answer.cells, exercise.solution);
     case 'parking':
       return answer.kind === 'parking' && isParkingSolution(exercise, answer.moves);
+    case 'sort':
+      return answer.kind === 'sort' && isSortSolution(exercise, answer.placements);
+    case 'memory':
+      return answer.kind === 'memory' && isMemorySolution(exercise, answer.pairs);
   }
 }

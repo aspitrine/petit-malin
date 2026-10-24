@@ -27,6 +27,11 @@ import {
   symbol,
   text,
   type Operator,
+  hole,
+  PLACES,
+  scaled,
+  scene,
+  silhouette,
 } from './visual';
 import { copySize, VisualView } from './VisualView';
 
@@ -48,6 +53,13 @@ describe('PictureView', () => {
     expect(screen.getByTestId(`picture-${withoutIcon}`).querySelector('svg')).toBeTruthy();
   });
 
+  it('paints a shadow, illustrated or not', () => {
+    render(<PictureView picture="cat" size={80} silhouette illustrations={{ cat: { uri: 'cat.png' } }} />);
+    render(<PictureView picture="dog" size={80} silhouette illustrations={{}} />);
+    expect(screen.getByTestId('silhouette-cat')).toBeTruthy();
+    expect(screen.getByTestId('silhouette-dog').querySelector('svg')).toBeTruthy();
+  });
+
   it('uses the bundled illustrations by default', () => {
     render(<PictureView picture="dog" size={80} />);
     expect(screen.getByTestId('picture-dog')).toBeTruthy();
@@ -55,6 +67,22 @@ describe('PictureView', () => {
 });
 
 describe('VisualView', () => {
+  it.each(PLACES)('places an animal %s the furniture', (place) => {
+    render(<VisualView visual={scene('cat', place)} size={80} />);
+    expect(screen.getByTestId(`scene-${place}`)).toBeTruthy();
+    expect(screen.getByTestId('picture-cat')).toBeTruthy();
+  });
+
+  it('draws scaled pictures, shadows and shape holes', () => {
+    render(<VisualView visual={scaled('cat', 0.5)} size={80} />);
+    render(<VisualView visual={silhouette('dog', 0.8)} size={80} />);
+    render(<VisualView visual={hole('star')} size={80} />);
+    expect(screen.getByTestId('picture-cat')).toBeTruthy();
+    expect(screen.getByTestId('silhouette-dog')).toBeTruthy();
+    expect(screen.getByTestId('hole-star')).toBeTruthy();
+    expect(silhouette('dog')).toEqual({ kind: 'picture', picture: 'dog', silhouette: true });
+  });
+
   it('renders a single picture', () => {
     render(<VisualView visual={picture('cat')} size={80} />);
     expect(screen.getAllByTestId('picture-cat')).toHaveLength(1);

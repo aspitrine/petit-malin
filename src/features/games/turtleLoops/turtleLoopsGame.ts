@@ -2,7 +2,18 @@ import type { ExerciseGenerator } from '@/features/catalog/domain/types';
 import { buildOptions, numbered } from '@/features/exercises/domain/choice';
 import type { ChoiceExercise, ChoiceOption, Difficulty } from '@/features/exercises/domain/types';
 import { pick, randomInt, type RandomSource } from '@/shared/lib/random';
-import { arrow, keyword, line, program, turtle, word, type ProgramLine, type Square } from '@/shared/visual/visual';
+import {
+  arrow,
+  keyword,
+  line,
+  program,
+  word,
+  type ProgramLine,
+  type Square,
+  type TurtleCanvas,
+} from '@/shared/visual/visual';
+
+import { turtleFrames } from './turtlePlayback';
 
 export type TurtleCommand =
   | { readonly op: 'forward'; readonly steps: number }
@@ -93,15 +104,20 @@ const SHAPES: Record<Difficulty, (random: RandomSource) => Shape> = {
   1: (random) => {
     const side = randomInt(random, 1, 3);
     const turn = pick(random, [right, left]);
-    return {
-      correct: [repeat(4, forward(side), turn)],
-      mistakes: [
-        [repeat(3, forward(side), turn)],
-        [repeat(2, forward(side), turn)],
-        [repeat(4, forward(side))],
-        [repeat(4, forward(side), forward(1), turn)],
-      ],
-    };
+    const other = turn === right ? left : right;
+    const corner = [forward(side), turn, forward(side)];
+    const square = [repeat(4, forward(side), turn)];
+    const open = [repeat(3, forward(side), turn)];
+    const stair = [repeat(2, forward(side), turn, forward(side), other)];
+    const rectangle = [repeat(2, forward(side + 1), turn, forward(side), turn)];
+    const variants: readonly Shape[] = [
+      { correct: square, mistakes: [open, corner, stair] },
+      { correct: corner, mistakes: [[forward(side)], open, square] },
+      { correct: open, mistakes: [corner, square, stair] },
+      { correct: stair, mistakes: [corner, square, open] },
+      { correct: rectangle, mistakes: [square, open, corner] },
+    ];
+    return pick(random, variants);
   },
   2: (random) => {
     const [long, short] = [randomInt(random, 2, 3), 1];
@@ -153,9 +169,9 @@ const SHAPES: Record<Difficulty, (random: RandomSource) => Shape> = {
   },
 };
 
-const drawingOption = (commands: readonly TurtleCommand[]): ChoiceOption => {
+const drawingOption = (commands: readonly TurtleCommand[], canvas: TurtleCanvas): ChoiceOption => {
   const points = draw(commands);
-  return { id: drawingKey(points), display: turtle(points), accessibilityLabel: 'un dessin' };
+  return { id: drawingKey(points), display: { kind: 'turtle', points, canvas }, accessibilityLabel: 'un dessin' };
 };
 
 const programOption = (commands: readonly TurtleCommand[], points: string): ChoiceOption => ({
@@ -170,6 +186,13 @@ export const turtleLoopsGenerator: ExerciseGenerator<ChoiceExercise> = {
     const shape = SHAPES[difficulty](random);
     const correctKey = drawingKey(draw(shape.correct));
     const different = shape.mistakes.filter((mistake) => drawingKey(draw(mistake)) !== correctKey);
+    const allPoints = [shape.correct, ...different].flatMap(draw);
+    const canvas: TurtleCanvas = {
+      minCol: Math.min(...allPoints.map((point) => point.col)),
+      minRow: Math.min(...allPoints.map((point) => point.row)),
+      maxCol: Math.max(...allPoints.map((point) => point.col)),
+      maxRow: Math.max(...allPoints.map((point) => point.row)),
+    };
     if (difficulty === 5) {
       const correct = programOption(shape.correct, correctKey);
       const options = buildOptions(
@@ -181,20 +204,27 @@ export const turtleLoopsGenerator: ExerciseGenerator<ChoiceExercise> = {
       return {
         kind: 'choice',
         instruction: 'Quel programme a fait ce dessin ? La tortue part du point vert vers la droite.',
-        prompt: [turtle(draw(shape.correct))],
+        prompt: [{ kind: 'turtle', points: draw(shape.correct), canvas }],
         options: numbered(options, 'Programme'),
         correctOptionId: correct.id,
+        correction: turtleFrames(shape.correct, commandLines(shape.correct), canvas),
         subject: correctKey,
       };
     }
-    const correct = drawingOption(shape.correct);
-    const options = buildOptions(random, correct, different.map(drawingOption), 3);
+    const correct = drawingOption(shape.correct, canvas);
+    const options = buildOptions(
+      random,
+      correct,
+      different.map((commands) => drawingOption(commands, canvas)),
+      3,
+    );
     return {
       kind: 'choice',
       instruction: 'La tortue part du point vert vers la droite. Quel dessin fait-elle ?',
       prompt: [program(commandLines(shape.correct))],
       options: numbered(options, 'Dessin'),
       correctOptionId: correct.id,
+      correction: turtleFrames(shape.correct, commandLines(shape.correct), canvas),
       subject: correctKey,
     };
   },

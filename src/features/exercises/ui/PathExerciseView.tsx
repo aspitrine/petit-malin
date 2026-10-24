@@ -8,11 +8,12 @@ import { Button } from '@/shared/ui/Button';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Bobbing, NATIVE_DRIVER, quad, Reaction, type Mood } from '@/shared/ui/motion';
 import { colors, fonts, fontSize, radius, shadows, spacing } from '@/shared/ui/theme';
-import { PictureView } from '@/shared/visual/PictureView';
+import { FlowerDrawing, HedgeDrawing, RockDrawing } from '@/shared/visual/drawings/garden';
+import { RobotDrawing } from '@/shared/visual/drawings/RobotDrawing';
 import { ShapeView } from '@/shared/visual/ShapeView';
 
 import { DIRECTIONS, isObstacle, samePosition, shortestPath, walk, type WalkResult } from '../domain/grid';
-import type { Direction, PathExercise, Position } from '../domain/types';
+import type { Direction, PathExercise, Position, Scenery } from '../domain/types';
 import { isInteractive, type ExerciseViewProps } from './types';
 
 export const ARROWS: Record<Direction, { icon: ComponentType<IconProps>; label: string }> = {
@@ -35,12 +36,13 @@ export interface RobotState {
   readonly crashed: boolean;
 }
 
-/** What the robot board needs: its size, its rocks and the star. */
+/** What the robot board needs: its size, its obstacles, the target and its look. */
 export interface RobotGrid {
   readonly cols: number;
   readonly rows: number;
   readonly obstacles: readonly Position[];
   readonly target: Position;
+  readonly scenery?: Scenery;
 }
 
 function contentOf(grid: RobotGrid, cell: Position, robot: RobotState): CellContent {
@@ -51,12 +53,26 @@ function contentOf(grid: RobotGrid, cell: Position, robot: RobotState): CellCont
 }
 
 /** The robot itself is drawn above the board so it can walk between cells. */
-const CELLS: Record<CellContent, (size: number) => ReactNode> = {
-  robot: () => null,
-  crash: () => null,
-  target: (size) => <ShapeView shape="star" tint="yellow" size={size} />,
-  rock: (size) => <PictureView picture="rock" size={size} />,
-  empty: () => null,
+const CELLS: Record<Scenery, Record<CellContent, (size: number) => ReactNode>> = {
+  workshop: {
+    robot: () => null,
+    crash: () => null,
+    target: (size) => <ShapeView shape="star" tint="yellow" size={size} />,
+    rock: (size) => <RockDrawing size={size} />,
+    empty: () => null,
+  },
+  garden: {
+    robot: () => null,
+    crash: () => null,
+    target: (size) => <FlowerDrawing size={size} />,
+    rock: (size) => <HedgeDrawing size={size * 1.15} />,
+    empty: () => null,
+  },
+};
+
+const BOARD_COLORS: Record<Scenery, { board: string; cell: string; visited: string }> = {
+  workshop: { board: palette.dark, cell: palette.soft, visited: '#FFF3C4' },
+  garden: { board: '#3E8A4A', cell: '#CDEBB8', visited: '#F3E2B6' },
 };
 
 /** Index of the trail cell the robot stands on: it advances one cell every STEP_MS, then calls `onEnd`. */
@@ -124,7 +140,7 @@ function RobotSprite({ x, y, size, facing, mood, crashed }: RobotSpriteProps) {
       <Reaction mood={mood}>
         <Bobbing amplitude={2}>
           <View style={{ transform: [{ scaleX: facing === 'left' ? -1 : 1 }] }}>
-            <PictureView picture="robot" size={size} />
+            <RobotDrawing size={size} mood={crashed ? 'sad' : mood} />
           </View>
         </Bobbing>
       </Reaction>
@@ -156,11 +172,13 @@ interface RobotBoardProps {
 
 /** The board, the cells already walked on, and the robot walking above them. */
 export function RobotBoard({ grid, run, step, robot, mood }: RobotBoardProps) {
+  const scenery = grid.scenery ?? 'workshop';
+  const look = BOARD_COLORS[scenery];
   const cellSize = (BOARD_WIDTH - spacing.sm * 2 - spacing.xs * (grid.cols - 1)) / grid.cols;
   const spriteSize = cellSize * 0.78;
   const offset = (index: number) => spacing.sm + index * (cellSize + spacing.xs) + (cellSize - spriteSize) / 2;
   return (
-    <View testID="robot-grid" style={styles.board}>
+    <View testID={`robot-grid-${scenery}`} style={[styles.board, { backgroundColor: look.board }]}>
       {Array.from({ length: grid.rows }, (_row, row) => (
         <View key={row} style={styles.row}>
           {Array.from({ length: grid.cols }, (_col, col) => {
@@ -171,9 +189,12 @@ export function RobotBoard({ grid, run, step, robot, mood }: RobotBoardProps) {
               <View
                 key={col}
                 testID={`cell-${col}-${row}-${content}`}
-                style={[styles.cell, { width: cellSize, height: cellSize }, visited && styles.visited]}
+                style={[
+                  styles.cell,
+                  { width: cellSize, height: cellSize, backgroundColor: visited ? look.visited : look.cell },
+                ]}
               >
-                {CELLS[content](spriteSize)}
+                {CELLS[scenery][content](spriteSize)}
               </View>
             );
           })}
@@ -191,7 +212,12 @@ export function RobotBoard({ grid, run, step, robot, mood }: RobotBoardProps) {
   );
 }
 
-export function PathExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<PathExercise>) {
+export function PathExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<PathExercise>) {
   const [program, setProgram] = useState<Direction[]>([]);
   const [launched, setLaunched] = useState<{ moves: readonly Direction[] } | null>(null);
   const [pending, setPending] = useState<readonly Direction[] | null>(null);
@@ -214,6 +240,7 @@ export function PathExerciseView({ exercise, status, onAnswer }: ExerciseViewPro
 
   const interactive = isInteractive(status) && !walking;
   const full = program.length >= exercise.maxMoves;
+  const displayedProgram = status === 'revealed' ? solution : program;
 
   const launch = () => {
     setPending(program);
@@ -227,11 +254,11 @@ export function PathExerciseView({ exercise, status, onAnswer }: ExerciseViewPro
       <View style={styles.programRow}>
         <View
           testID="robot-program"
-          aria-label={`Programme : ${program.length} sur ${exercise.maxMoves} flèches`}
+          aria-label={`Programme : ${displayedProgram.length} sur ${exercise.maxMoves} flèches`}
           style={[styles.program, { height: Math.max(52, Math.ceil(exercise.maxMoves / 5) * 38 + spacing.sm * 2) }]}
         >
-          {program.length === 0 ? <Text style={styles.placeholder}>Ajoute des flèches</Text> : null}
-          {program.map((direction, index) => {
+          {displayedProgram.length === 0 ? <Text style={styles.placeholder}>Ajoute des flèches</Text> : null}
+          {displayedProgram.map((direction, index) => {
             const Icon = ARROWS[direction].icon;
             return (
               <View key={index} style={styles.chip}>
@@ -241,45 +268,49 @@ export function PathExerciseView({ exercise, status, onAnswer }: ExerciseViewPro
           })}
         </View>
         <Text style={styles.counter}>
-          {program.length} / {exercise.maxMoves}
+          {displayedProgram.length} / {exercise.maxMoves}
         </Text>
       </View>
 
-      <View style={styles.arrows}>
-        {DIRECTIONS.map((direction) => (
-          <IconButton
-            key={direction}
-            icon={ARROWS[direction].icon}
-            label={ARROWS[direction].label}
-            color={colors.surface}
-            background={palette.strong}
-            disabled={!interactive || full}
-            onPress={() => setProgram((current) => [...current, direction])}
-          />
-        ))}
-      </View>
+      {!(animateCorrection && status === 'revealed') ? (
+        <>
+          <View style={styles.arrows}>
+            {DIRECTIONS.map((direction) => (
+              <IconButton
+                key={direction}
+                icon={ARROWS[direction].icon}
+                label={ARROWS[direction].label}
+                color={colors.surface}
+                background={palette.strong}
+                disabled={!interactive || full}
+                onPress={() => setProgram((current) => [...current, direction])}
+              />
+            ))}
+          </View>
 
-      <View style={styles.actions}>
-        <View style={styles.action}>
-          <Button
-            label="Effacer"
-            icon={Backspace}
-            variant="neutral"
-            disabled={!interactive || program.length === 0}
-            onPress={() => setProgram((current) => current.slice(0, -1))}
-          />
-        </View>
-        <View style={styles.action}>
-          <Button
-            label="Go !"
-            accessibilityLabel="Lancer le robot"
-            icon={Play}
-            variant="success"
-            disabled={!interactive || program.length === 0}
-            onPress={launch}
-          />
-        </View>
-      </View>
+          <View style={styles.actions}>
+            <View style={styles.action}>
+              <Button
+                label="Effacer"
+                icon={Backspace}
+                variant="neutral"
+                disabled={!interactive || program.length === 0}
+                onPress={() => setProgram((current) => current.slice(0, -1))}
+              />
+            </View>
+            <View style={styles.action}>
+              <Button
+                label="Go !"
+                accessibilityLabel="Lancer le robot"
+                icon={Play}
+                variant="success"
+                disabled={!interactive || program.length === 0}
+                onPress={launch}
+              />
+            </View>
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -290,13 +321,11 @@ const styles = StyleSheet.create({
     width: BOARD_WIDTH,
     gap: spacing.xs,
     padding: spacing.sm,
-    backgroundColor: palette.dark,
     borderRadius: radius.lg,
     boxShadow: shadows.card,
   },
   row: { flexDirection: 'row', gap: spacing.xs },
-  cell: { borderRadius: radius.sm, backgroundColor: palette.soft, alignItems: 'center', justifyContent: 'center' },
-  visited: { backgroundColor: '#FFF3C4' },
+  cell: { borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   sprite: { position: 'absolute', left: 0, top: 0, pointerEvents: 'none' },
   crashBadge: {
     position: 'absolute',

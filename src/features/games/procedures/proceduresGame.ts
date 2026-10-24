@@ -76,6 +76,7 @@ function attempt(random: RandomSource, level: Level): CodeExercise | null {
   ];
   const exercise: CodeExercise = {
     kind: 'code',
+    scenery: 'workshop',
     instruction: 'Écris le motif qui se répète dans P1, puis appelle P1 dans le programme.',
     ...side,
     start,

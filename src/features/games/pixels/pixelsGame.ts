@@ -46,14 +46,28 @@ function randomPicture(random: RandomSource, cols: number, rows: number): Pictur
   return Array.from({ length: rows }, () => Array.from({ length: cols }, () => randomInt(random, 0, 1) === 1));
 }
 
-/** Confusions: colours swapped on a row, a row shifted, the picture mirrored. */
-function mistakes(random: RandomSource, picture: Picture): Picture[] {
+const inverted = (picture: Picture): Picture => picture.map((cells) => cells.map((cell) => !cell));
+
+/**
+ * Confusions: one cell miscounted, a row shifted, the picture mirrored or upside down.
+ * Never the picture with its colours swapped: read starting with the coloured cells, its code would match too.
+ */
+export function mistakes(random: RandomSource, picture: Picture): Picture[] {
   const row = randomInt(random, 0, picture.length - 1);
-  const swapRow = picture.map((cells, index) => (index === row ? cells.map((cell) => !cell) : cells));
+  const col = randomInt(random, 0, (picture[0]?.length ?? 1) - 1);
+  const oneCell = picture.map((cells, index) =>
+    index === row ? cells.map((cell, position) => (position === col ? !cell : cell)) : cells,
+  );
   const shiftRow = picture.map((cells, index) => (index === row ? [...cells.slice(1), cells[0] ?? false] : cells));
-  const mirrored = picture.map((cells) => reversed(cells));
-  const upsideDown = reversed(picture);
-  return [swapRow, mirrored, shiftRow, upsideDown, picture.map((cells) => cells.map((cell) => !cell))];
+  const otherCell = picture.map((cells, index) =>
+    index === picture.length - 1 - row
+      ? cells.map((cell, position) => (position === cells.length - 1 - col ? !cell : cell))
+      : cells,
+  );
+  const ambiguous = new Set([pictureKey(picture), pictureKey(inverted(picture))]);
+  return [shiftRow, reversed(picture), picture.map((cells) => reversed(cells)), oneCell, otherCell].filter(
+    (other) => !ambiguous.has(pictureKey(other)),
+  );
 }
 
 const pictureOption = (picture: Picture): ChoiceOption => ({
@@ -81,11 +95,11 @@ export const pixelsGenerator: ExerciseGenerator<ChoiceExercise> = {
   generate(difficulty: Difficulty, random: RandomSource): ChoiceExercise {
     const { cols, rows } = SIZES[difficulty];
     let picture = randomPicture(random, cols, rows);
-    let wrong = mistakes(random, picture).filter((other) => pictureKey(other) !== pictureKey(picture));
+    let wrong = mistakes(random, picture);
     // A blank picture, or one so regular that its mistakes look the same, is drawn again.
     while (picture.every((row) => row.every((cell) => !cell)) || new Set(wrong.map(pictureKey)).size < 2) {
       picture = randomPicture(random, cols, rows);
-      wrong = mistakes(random, picture).filter((other) => pictureKey(other) !== pictureKey(picture));
+      wrong = mistakes(random, picture);
     }
     const key = pictureKey(picture);
     if (difficulty === 4) {

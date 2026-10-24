@@ -101,7 +101,22 @@ export const TINTS = literals('red', 'blue', 'green', 'yellow', 'purple', 'orang
 export type Tint = (typeof TINTS)[number];
 
 /** Flat drawings made in code (characters and props of the logic games). */
-export const DRAWINGS = literals('robot', 'dancer', 'beaver', 'parcel', 'train', 'chest', 'car');
+export const DRAWINGS = literals(
+  'robot',
+  'dancer',
+  'beaver',
+  'parcel',
+  'train',
+  'chest',
+  'car',
+  'flower',
+  'sunglasses',
+  'cap',
+  'bonnet',
+  'boots',
+  'scarf',
+  'swimsuit',
+);
 export type DrawingId = (typeof DRAWINGS)[number];
 
 export type Operator = 'plus' | 'minus' | 'times' | 'divide' | 'equals' | 'unknown';
@@ -116,8 +131,19 @@ export interface Grapheme {
 
 export type Visual =
   /** A rendered illustration, optionally repeated `count` times (for counting). */
-  | { readonly kind: 'picture'; readonly picture: PictureId; readonly count?: number }
-  | { readonly kind: 'shape'; readonly shape: ShapeKind; readonly tint: Tint }
+  | {
+      readonly kind: 'picture';
+      readonly picture: PictureId;
+      readonly count?: number;
+      /** Drawn smaller (0.4) or bigger than usual: to compare sizes. */
+      readonly scale?: number;
+      /** Only the dark shape of the picture, as a shadow. */
+      readonly silhouette?: boolean;
+    }
+  /** An animal placed on, under, in, in front of, behind or next to a table or a box. */
+  | { readonly kind: 'scene'; readonly subject: PictureId; readonly place: Place }
+  /** A coloured shape; `hole` draws the empty slot of a shape puzzle instead. */
+  | { readonly kind: 'shape'; readonly shape: ShapeKind; readonly tint: Tint; readonly hole?: boolean }
   /** Letters, numbers or words, drawn with the reading font. */
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'symbol'; readonly symbol: Operator }
@@ -164,11 +190,16 @@ export type Visual =
   /** A robot board: the robot, a star, rocks, painted cells and lettered cells ("Où arrive le robot ?"). */
   | ({ readonly kind: 'board' } & Board)
   /** A program as a column of instruction blocks; nested lines are indented. */
-  | { readonly kind: 'program'; readonly lines: readonly ProgramLine[] }
+  | { readonly kind: 'program'; readonly lines: readonly ProgramLine[]; readonly activeLine?: number }
   /** Binary cards (16, 8, 4, 2, 1 dots), most significant first; a card turned over shows no dot. */
   | { readonly kind: 'binary'; readonly bits: readonly boolean[] }
   /** The trace of a drawing turtle: a polyline on squared paper, starting at the first point. */
-  | { readonly kind: 'turtle'; readonly points: readonly Square[] }
+  | {
+      readonly kind: 'turtle';
+      readonly points: readonly Square[];
+      readonly playback?: TurtlePlayback;
+      readonly canvas?: TurtleCanvas;
+    }
   /** Houses linked by muddy roads; each road shows how many paving stones it needs. */
   | { readonly kind: 'graph'; readonly nodes: readonly GraphNode[]; readonly edges: readonly GraphEdge[] }
   /** A sorting network: numbers enter on the left, each comparator sends the smaller one up. */
@@ -176,9 +207,58 @@ export type Visual =
       readonly kind: 'network';
       readonly inputs: readonly number[];
       readonly comparators: readonly Comparator[];
+      readonly playback?: NetworkPlayback;
     }
   /** Columns of coloured crates, the crane above column `crane`. */
-  | { readonly kind: 'stacks'; readonly stacks: readonly (readonly Tint[])[]; readonly crane: number };
+  | {
+      readonly kind: 'stacks';
+      readonly stacks: readonly (readonly Tint[])[];
+      readonly crane: number;
+      readonly playback?: CranePlayback;
+    }
+  | { readonly kind: 'actors'; readonly actors: readonly EventActor[] }
+  | { readonly kind: 'variables'; readonly boxes: readonly VariableBox[]; readonly marbles: readonly VariableMarble[] };
+
+export interface VariableBox {
+  readonly name: string;
+  readonly value: number;
+}
+export interface VariableMarble {
+  readonly id: string;
+  readonly box: number;
+  readonly index: number;
+  readonly status: 'reserve' | 'inside' | 'removed';
+}
+
+export type EventAction = 'saute' | 'tourne' | 'chante' | 'danse' | 'dort' | 'court';
+export interface EventActor {
+  readonly picture: PictureId;
+  readonly action: EventAction | 'idle';
+  readonly active: boolean;
+}
+
+export interface TurtlePlayback {
+  readonly point: number;
+  readonly heading: Heading;
+}
+
+export interface TurtleCanvas {
+  readonly minCol: number;
+  readonly minRow: number;
+  readonly maxCol: number;
+  readonly maxRow: number;
+}
+
+export interface CranePlayback {
+  readonly hookHeight: number;
+  readonly held: number | null;
+  readonly crates: readonly {
+    readonly id: number;
+    readonly tint: Tint;
+    readonly column: number;
+    readonly height: number;
+  }[];
+}
 
 export type Heading = 'up' | 'down' | 'left' | 'right';
 
@@ -190,6 +270,13 @@ export interface Board {
   readonly rocks: readonly Square[];
   readonly paint: readonly PaintedSquare[];
   readonly labels: readonly LabelledSquare[];
+  readonly trail?: readonly Square[];
+}
+
+export interface NetworkPlayback {
+  readonly column: number;
+  readonly tokens: readonly { readonly id: number; readonly value: number; readonly wire: number }[];
+  readonly activeComparator: number;
 }
 
 export interface PaintedSquare extends Square {
@@ -304,6 +391,8 @@ export const graphemes = (parts: readonly Grapheme[]): Visual => ({ kind: 'graph
 /** Every picture a visual needs, used to check that all illustrations exist. */
 export function picturesOf(visual: Visual): PictureId[] {
   if (visual.kind === 'picture' || visual.kind === 'groups') return [visual.picture];
+  if (visual.kind === 'scene') return [visual.subject];
+  if (visual.kind === 'actors') return visual.actors.map((actor) => actor.picture);
   if (visual.kind !== 'program') return [];
   return visual.lines.flatMap((line) =>
     line.tokens.flatMap((token) => (token.kind === 'picture' ? [token.picture] : [])),
@@ -346,3 +435,14 @@ export const word = (value: string | number): ProgramToken => ({ kind: 'word', t
 export const arrow = (heading: Heading): ProgramToken => ({ kind: 'arrow', heading });
 export const tintToken = (value: Tint): ProgramToken => ({ kind: 'tint', tint: value });
 export const pictureToken = (id: PictureId): ProgramToken => ({ kind: 'picture', picture: id });
+
+export const PLACES = literals('on', 'under', 'beside', 'in', 'front', 'behind');
+export type Place = (typeof PLACES)[number];
+
+export const scene = (subject: PictureId, place: Place): Visual => ({ kind: 'scene', subject, place });
+export const scaled = (id: PictureId, scale: number): Visual => ({ kind: 'picture', picture: id, scale });
+export const silhouette = (id: PictureId, scale?: number): Visual =>
+  scale === undefined
+    ? { kind: 'picture', picture: id, silhouette: true }
+    : { kind: 'picture', picture: id, silhouette: true, scale };
+export const hole = (kind: ShapeKind): Visual => ({ kind: 'shape', shape: kind, tint: 'blue', hole: true });

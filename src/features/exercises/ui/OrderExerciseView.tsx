@@ -9,22 +9,32 @@ import { VisualView } from '@/shared/visual/VisualView';
 
 import type { OrderExercise } from '../domain/types';
 import { isInteractive, type ExerciseViewProps } from './types';
+import { useCorrectionProgress } from './useCorrectionProgress';
 
 const PIECE_HEIGHT = 56;
 const PROMPT_SIZE = 96;
 
-export function OrderExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<OrderExercise>) {
+export function OrderExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<OrderExercise>) {
   /** Indexes of the tiles placed in the slots, in order (two tiles may carry the same text). */
   const [picked, setPicked] = useState<number[]>([]);
   const interactive = isInteractive(status);
   const length = exercise.solution.length;
+  const revealedCount = useCorrectionProgress(length, animateCorrection && status === 'revealed');
 
   const slotWidth = Math.max(
     PIECE_HEIGHT,
     Math.max(...exercise.tiles.map((piece) => piece.length)) * 15 + spacing.sm * 2 + 6,
   );
   const placed = picked.map((index) => at(exercise.tiles, index));
-  const slots = status === 'revealed' ? exercise.solution : Array.from({ length }, (_, index) => placed[index] ?? '');
+  const slots =
+    status === 'revealed'
+      ? Array.from({ length }, (_, index) => (index < revealedCount ? at(exercise.solution, index) : ''))
+      : Array.from({ length }, (_, index) => placed[index] ?? '');
 
   const place = (tileIndex: number) => {
     if (picked.length < length) setPicked((current) => [...current, tileIndex]);
@@ -65,33 +75,37 @@ export function OrderExerciseView({ exercise, status, onAnswer }: ExerciseViewPr
         ))}
       </View>
 
-      <View style={styles.tray}>
-        {exercise.tiles.map((piece, index) => {
-          const used = picked.includes(index);
-          return (
-            <Pressable
-              key={index}
-              role="button"
-              aria-label={`Étiquette ${piece}`}
-              disabled={!interactive || used}
-              onPress={() => place(index)}
-              style={({ pressed }) => [styles.tile, used && styles.used, pressed && styles.pressed]}
-            >
-              <Text style={[styles.piece, used && styles.hidden]}>{piece}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {!(animateCorrection && status === 'revealed') ? (
+        <>
+          <View style={styles.tray}>
+            {exercise.tiles.map((piece, index) => {
+              const used = picked.includes(index);
+              return (
+                <Pressable
+                  key={index}
+                  role="button"
+                  aria-label={`Étiquette ${piece}`}
+                  disabled={!interactive || used}
+                  onPress={() => place(index)}
+                  style={({ pressed }) => [styles.tile, used && styles.used, pressed && styles.pressed]}
+                >
+                  <Text style={[styles.piece, used && styles.hidden]}>{piece}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
-      <Button
-        label="Valider"
-        icon={CheckCircle}
-        variant="success"
-        disabled={!interactive || picked.length !== length}
-        onPress={() => {
-          onAnswer({ kind: 'order', pieces: placed });
-        }}
-      />
+          <Button
+            label="Valider"
+            icon={CheckCircle}
+            variant="success"
+            disabled={!interactive || picked.length !== length}
+            onPress={() => {
+              onAnswer({ kind: 'order', pieces: placed });
+            }}
+          />
+        </>
+      ) : null}
     </View>
   );
 }

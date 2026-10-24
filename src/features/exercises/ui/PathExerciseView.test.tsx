@@ -109,7 +109,7 @@ describe('PathExerciseView', () => {
     expect(cell(2, 0, 'robot')).toBeTruthy();
     expect(onAnswer).not.toHaveBeenCalled();
     press('Haut');
-    expect(screen.getByText('0 / 4')).toBeTruthy();
+    expect(screen.getByText('4 / 4')).toBeTruthy();
   });
 
   it('reveals nothing when the target is unreachable', () => {

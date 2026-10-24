@@ -5,6 +5,7 @@ import { expand, isCodeSolution, runCode } from './program';
 
 const exercise: CodeExercise = {
   kind: 'code',
+  scenery: 'workshop',
   instruction: '',
   cols: 4,
   rows: 3,

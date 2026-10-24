@@ -1,4 +1,4 @@
-# Feuille de route : jeux du CE1 au CM2
+# Feuille de route : jeux de la petite section au CM2
 
 Objectif : couvrir les notions du cycle 2 (CE1, CE2) puis du cycle 3 (CM1, CM2), programmes 2024.
 Chaque jeu a 5 niveaux ; la classe visée est indiquée pour le futur filtre par classe.
@@ -24,6 +24,37 @@ ligne dans le tableau du README) et que `npm run check` passe.
 - [x] Type d'exercice `order` : remettre des tuiles en ordre (mots, nombres, images), généralise `spelling`
 - [x] Type d'exercice `grid` : colorier des cases (symétrie, aires, reproduction sur quadrillage)
 - [x] Champ `grades` sur `GameDefinition` + filtre par classe (accueil : GS → CM2)
+
+## Maternelle : petite et moyenne section (3–4 ans)
+
+Programme de l'école maternelle 2021 : langage oral, premiers outils pour structurer sa pensée, explorer le monde.
+Sessions de 3 manches, consignes lues à voix haute, pas de correction affichée : l'enfant réessaie.
+
+### Lot 1 : écouter, regarder, reconnaître
+
+- [x] **L'imagier parlant** (PS) : vocabulaire du quotidien
+- [x] **D'un coup d'œil** (PS–MS) : subitisation, petites quantités
+- [x] **Les colliers de perles** (PS–MS) : algorithmes de couleurs
+- [x] **Les rimes** (MS) : conscience phonologique
+- [x] **Le contraire** (MS) : vocabulaire, notions opposées
+- [x] **Les animaux et leurs petits** (PS–MS) : cris, noms des petits
+
+### Lot 2 : manipuler et trier
+
+- [x] **Le panier du marché** (PS–MS) : constituer une collection de N objets
+- [x] **Le grand tri** (PS–MS) : classer par couleur, forme, famille
+- [x] **Du plus petit au plus grand** (MS) : sériation
+- [x] **Le puzzle d'encastrement** (PS) : reconnaître les formes
+
+### Lot 3 : mémoire, espace, temps
+
+- [x] **Le memory** (PS–MS) : mémoire de travail
+- [x] **Les ombres** (PS–MS) : discrimination visuelle
+- [x] **Où est le chat ?** (MS) : vocabulaire spatial
+- [x] **Ma journée** (MS) : chronologie, matin et soir
+- [x] **Habille l'ours** (PS–MS) : météo et vêtements
+- [x] **Les lettres capitales** (MS) : reconnaître et nommer les lettres
+- [x] **Autant que** (MS) : comparer des collections
 
 ## CE1 / CE2
 

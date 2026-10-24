@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
 
 import { categoryPalette } from '@/features/catalog/ui/categoryPalette';
+import { at } from '@/shared/lib/collections';
 import { Button } from '@/shared/ui/Button';
 import { IconButton } from '@/shared/ui/IconButton';
 import { NATIVE_DRIVER, quad, sine, useReducedMotion } from '@/shared/ui/motion';
@@ -11,9 +12,10 @@ import { colors, fonts, fontSize, radius, shadows, spacing } from '@/shared/ui/t
 import { VehicleDrawing, type VehicleMood } from '@/shared/visual/drawings/VehicleDrawing';
 import type { Tint } from '@/shared/visual/visual';
 
-import { applyMove, HERO_ID, isSolved, slideRange } from '../domain/parking';
+import { applyMove, HERO_ID, isSolved, slideRange, solveParking } from '../domain/parking';
 import type { ParkingExercise, ParkingMove, Vehicle } from '../domain/types';
 import { isInteractive, type ExerciseViewProps } from './types';
+import { useCorrectionProgress } from './useCorrectionProgress';
 
 const BOARD_WIDTH = 320;
 const PADDING = spacing.sm;
@@ -259,12 +261,32 @@ function VehicleView({
   );
 }
 
-export function ParkingExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<ParkingExercise>) {
+export function ParkingExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<ParkingExercise>) {
   const [play, setPlay] = useState<{ vehicles: readonly Vehicle[]; moves: readonly ParkingMove[] }>({
     vehicles: exercise.vehicles,
     moves: [],
   });
-  const { vehicles, moves } = play;
+  const correcting = animateCorrection && status === 'revealed';
+  const states = useMemo(() => {
+    const replay: (readonly Vehicle[])[] = [exercise.vehicles];
+    let current = exercise.vehicles;
+    for (const move of correcting ? (solveParking(exercise) ?? []) : []) {
+      const next = applyMove({ size: exercise.size, vehicles: current }, move);
+      if (next) {
+        current = next;
+        replay.push(current);
+      }
+    }
+    return replay;
+  }, [exercise, correcting]);
+  const correction = useCorrectionProgress(states.length - 1, correcting, 700);
+  const vehicles = correcting ? at(states, correction) : play.vehicles;
+  const moves = play.moves;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const board = { size: exercise.size, vehicles };
   const solved = isSolved(board);
@@ -349,34 +371,38 @@ export function ParkingExerciseView({ exercise, status, onAnswer }: ExerciseView
         ))}
       </View>
 
-      <View style={styles.controls}>
-        {arrows.map(({ icon, label, delta }) => (
-          <IconButton
-            key={label}
-            icon={icon}
-            label={label}
-            color={colors.surface}
-            background={palette.strong}
-            disabled={!interactive || !selected || (delta < 0 ? selectedRange.min === 0 : selectedRange.max === 0)}
-            onPress={() => {
-              if (selected) slide(selected.id, delta);
-            }}
-          />
-        ))}
-        <Text style={styles.counter}>
-          {moves.length} {moves.length > 1 ? 'coups' : 'coup'}
-        </Text>
-      </View>
+      {!correcting ? (
+        <>
+          <View style={styles.controls}>
+            {arrows.map(({ icon, label, delta }) => (
+              <IconButton
+                key={label}
+                icon={icon}
+                label={label}
+                color={colors.surface}
+                background={palette.strong}
+                disabled={!interactive || !selected || (delta < 0 ? selectedRange.min === 0 : selectedRange.max === 0)}
+                onPress={() => {
+                  if (selected) slide(selected.id, delta);
+                }}
+              />
+            ))}
+            <Text style={styles.counter}>
+              {moves.length} {moves.length > 1 ? 'coups' : 'coup'}
+            </Text>
+          </View>
 
-      <View style={styles.restart}>
-        <Button
-          label="Recommencer"
-          icon={ArrowCounterClockwise}
-          variant="neutral"
-          disabled={!interactive || moves.length === 0}
-          onPress={restart}
-        />
-      </View>
+          <View style={styles.restart}>
+            <Button
+              label="Recommencer"
+              icon={ArrowCounterClockwise}
+              variant="neutral"
+              disabled={!interactive || moves.length === 0}
+              onPress={restart}
+            />
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { textOption } from '@/features/exercises/domain/choice';
@@ -17,6 +17,19 @@ describe('ChoiceExerciseView', () => {
     expect(screen.getByText('lapin')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'réponse A' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'réponse B' })).toBeTruthy();
+  });
+
+  it('hides a flashed prompt after a while and shows it again on demand', () => {
+    vi.useFakeTimers();
+    render(<ChoiceExerciseView exercise={choiceExercise({ flashMs: 1000 })} status="answering" onAnswer={vi.fn()} />);
+    expect(screen.getByTestId('choice-prompt')).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.queryByTestId('choice-prompt')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Regarder encore' }));
+    expect(screen.getByTestId('choice-prompt')).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it('hides an empty prompt', () => {

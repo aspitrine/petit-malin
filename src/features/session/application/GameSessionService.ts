@@ -39,6 +39,10 @@ export const DEFAULT_SESSION_OPTIONS: SessionOptions = { roundsPerSession: 5, ma
 /** Attempts to find an exercise whose subject was not asked yet in the session. */
 export const MAX_REGENERATIONS = 30;
 
+/** Nursery games (PS, MS): short sessions, and the child keeps trying instead of being shown the answer. */
+export const NURSERY_MAX_AGE = 4;
+export const NURSERY_ROUNDS = 3;
+
 export class InvalidSessionTransitionError extends Error {
   constructor(action: string, status: SessionStatus) {
     super(`Cannot ${action} while session is "${status}"`);
@@ -64,12 +68,18 @@ export class GameSessionService {
     }
   }
 
+  private isNursery(gameId: string): boolean {
+    return this.catalog.getGame(gameId).minAge <= NURSERY_MAX_AGE;
+  }
+
   start(gameId: string, difficulty: Difficulty): SessionState {
     const exercise = this.generate(gameId, difficulty, []);
     return {
       gameId,
       difficulty,
-      totalRounds: this.options.roundsPerSession,
+      totalRounds: this.isNursery(gameId)
+        ? Math.min(this.options.roundsPerSession, NURSERY_ROUNDS)
+        : this.options.roundsPerSession,
       roundIndex: 0,
       exercise,
       status: 'answering',
@@ -87,7 +97,7 @@ export class GameSessionService {
     if (evaluateAnswer(state.exercise, answer)) {
       return { ...state, attempts, status: 'correct', rounds: [...state.rounds, { correct: true, attempts }] };
     }
-    if (attempts < this.options.maxAttempts) {
+    if (attempts < this.options.maxAttempts || this.isNursery(state.gameId)) {
       return { ...state, attempts, status: 'retry' };
     }
     return { ...state, attempts, status: 'revealed', rounds: [...state.rounds, { correct: false, attempts }] };

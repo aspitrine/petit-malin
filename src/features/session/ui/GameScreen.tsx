@@ -1,8 +1,9 @@
 import { ArrowRight, ArrowsClockwise, Question, SpeakerHigh } from 'phosphor-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { useDependencies } from '@/core/DependenciesContext';
+import { getGameDemo } from '@/features/catalog/application/gameDemo';
 import { getGameHelp, hideSpoilers } from '@/features/catalog/domain/gameHelp';
 import type { GameDefinition } from '@/features/catalog/domain/types';
 import { categoryPalette } from '@/features/catalog/ui/categoryPalette';
@@ -76,6 +77,10 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
     session.status === 'correct' || session.status === 'retry' || session.status === 'revealed' ? session.status : null;
   const feedbackOpen = phase === 'playing' && feedbackStatus !== null && dismissedFeedback !== feedbackKey;
   const helpOpen = help !== undefined && helpFor === feedbackKey && !feedbackOpen && phase === 'playing';
+  const example = useMemo(
+    () => (helpOpen ? getGameDemo(game, level, session.exercise) : undefined),
+    [game, level, session.exercise, helpOpen],
+  );
   // Results and corrections live in their own surface; keep the board in its playing layout.
   const dialogVisible = helpOpen || feedbackOpen || phase !== 'playing';
   const dialogLabel = helpOpen
@@ -128,7 +133,7 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
         onClose={closeDialog}
         footer={helpOpen ? <Button label="Reprendre le jeu" icon={ArrowRight} onPress={closeHelp} /> : undefined}
       >
-        {helpOpen ? <GameHelpContent help={help} onClose={closeHelp} /> : null}
+        {helpOpen ? <GameHelpContent help={help} onClose={closeHelp} example={example} /> : null}
         {feedbackOpen ? (
           <RoundFeedbackContent
             key={feedbackKey}

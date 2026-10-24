@@ -67,7 +67,15 @@ function Token({ token, block }: { readonly token: ProgramToken; readonly block:
 }
 
 /** A program as instruction blocks, one line per instruction, the body of a loop indented. */
-export function ProgramView({ lines, size }: { readonly lines: readonly ProgramLine[]; readonly size: number }) {
+export function ProgramView({
+  lines,
+  size,
+  activeLine,
+}: {
+  readonly lines: readonly ProgramLine[];
+  readonly size: number;
+  readonly activeLine?: number;
+}) {
   const block = Math.max(18, size * 0.3);
   return (
     <View
@@ -76,7 +84,15 @@ export function ProgramView({ lines, size }: { readonly lines: readonly ProgramL
       style={[styles.program, { padding: block * 0.25, gap: block * 0.15 }]}
     >
       {lines.map((line, index) => (
-        <View key={index} style={[styles.line, { marginLeft: line.indent * block * 0.8, gap: block * 0.15 }]}>
+        <View
+          key={index}
+          testID={activeLine === index ? 'program-active-line' : undefined}
+          style={[
+            styles.line,
+            activeLine === index && styles.activeLine,
+            { marginLeft: line.indent * block * 0.8, gap: block * 0.15 },
+          ]}
+        >
           {line.tokens.map((token, position) => (
             <Token key={position} token={token} block={block} />
           ))}
@@ -92,6 +108,12 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSunken,
+  },
+  activeLine: {
+    backgroundColor: colors.warningSoft,
+    outlineWidth: 2,
+    outlineColor: colors.warning,
+    borderRadius: radius.sm,
   },
   line: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   keyword: { borderRadius: radius.sm, backgroundColor: colors.ink, justifyContent: 'center' },

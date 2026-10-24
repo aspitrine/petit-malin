@@ -1,4 +1,5 @@
 import type { ExerciseGenerator } from '@/features/catalog/domain/types';
+import { robotDemonstration } from '@/features/exercises/domain/code/demonstration';
 import { labelCells } from '@/features/exercises/domain/code/labels';
 import { DIRECTIONS, isInside, samePosition, step, type Grid } from '@/features/exercises/domain/grid';
 import type { ChoiceExercise, Difficulty, Direction, Position } from '@/features/exercises/domain/types';
@@ -70,6 +71,25 @@ function attempt(random: RandomSource, level: Level): ChoiceExercise | null {
     return null;
   }
   const labelled = labelCells(random, end, wrong, 3);
+  const trail = [start];
+  const decisions: { line: number; caption: string }[] = [];
+  let position = start;
+  const names: Record<Direction, string> = {
+    up: 'vers le haut',
+    down: 'vers le bas',
+    right: 'à droite',
+    left: 'à gauche',
+  };
+  for (const [index, block] of blocks.entries()) {
+    for (let repeat = 0; repeat < block.times; repeat++) {
+      position = step(position, block.direction);
+      trail.push(position);
+      decisions.push({
+        line: level.maxTimes > 1 ? index : 0,
+        caption: `On avance ${names[block.direction]} : pas ${repeat + 1} sur ${block.times}.`,
+      });
+    }
+  }
   return {
     kind: 'choice',
     instruction: 'Le robot suit le programme. Sur quelle case arrive-t-il ?',
@@ -79,6 +99,12 @@ function attempt(random: RandomSource, level: Level): ChoiceExercise | null {
     ],
     options: labelled.options,
     correctOptionId: labelled.correctOptionId,
+    demonstration: robotDemonstration(
+      { cols: level.cols, rows: level.rows, rocks: [], paint: [], labels: labelled.labels },
+      trail,
+      programLines(blocks, level.maxTimes > 1),
+      decisions,
+    ),
     subject: JSON.stringify([start, blocks]),
   };
 }

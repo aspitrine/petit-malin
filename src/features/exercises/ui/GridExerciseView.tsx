@@ -8,6 +8,7 @@ import { colors, radius, shadows, spacing, tintPalette } from '@/shared/ui/theme
 import { cellKey } from '../domain/grid';
 import type { GridExercise, MirrorLine, Position } from '../domain/types';
 import { isInteractive, type ExerciseViewProps } from './types';
+import { useCorrectionProgress } from './useCorrectionProgress';
 
 const BOARD_WIDTH = 320;
 const MAX_CELL = 64;
@@ -40,14 +41,20 @@ function MirrorLineView({ line, cell, cols, rows }: { line: MirrorLine; cell: nu
   return <View testID="mirror-line" pointerEvents="none" style={[styles.mirror, position]} />;
 }
 
-export function GridExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<GridExercise>) {
+export function GridExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<GridExercise>) {
   const [coloured, setColoured] = useState<readonly Position[]>([]);
   const interactive = isInteractive(status);
   const { cols, rows } = exercise;
   const cell = Math.min(MAX_CELL, Math.floor(BOARD_WIDTH / cols));
 
   const given = new Set(exercise.given.map(cellKey));
-  const solution = new Set(exercise.solution.map(cellKey));
+  const revealedCount = useCorrectionProgress(exercise.solution.length, animateCorrection && status === 'revealed');
+  const solution = new Set(exercise.solution.slice(0, revealedCount).map(cellKey));
   const picked = new Set(coloured.map(cellKey));
 
   const stateOf = (position: Position): CellState => {
@@ -93,15 +100,17 @@ export function GridExerciseView({ exercise, status, onAnswer }: ExerciseViewPro
         </View>
       </View>
 
-      <Button
-        label="Valider"
-        icon={CheckCircle}
-        variant="success"
-        disabled={!interactive || coloured.length === 0}
-        onPress={() => {
-          onAnswer({ kind: 'grid', cells: coloured });
-        }}
-      />
+      {!(animateCorrection && status === 'revealed') ? (
+        <Button
+          label="Valider"
+          icon={CheckCircle}
+          variant="success"
+          disabled={!interactive || coloured.length === 0}
+          onPress={() => {
+            onAnswer({ kind: 'grid', cells: coloured });
+          }}
+        />
+      ) : null}
     </View>
   );
 }

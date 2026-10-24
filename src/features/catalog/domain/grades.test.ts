@@ -10,6 +10,7 @@ describe('grades', () => {
   });
 
   it('derives the grades from the entry age, two years per game', () => {
+    expect(gradesOf({ minAge: 3, category: 'numbers' })).toEqual(['PS', 'MS']);
     expect(gradesOf({ minAge: 5, category: 'numbers' })).toEqual(['GS', 'CP']);
     expect(gradesOf({ minAge: 7, category: 'grammar' })).toEqual(['CE1', 'CE2']);
     expect(gradesOf({ minAge: 9, category: 'world' })).toEqual(['CM1', 'CM2']);

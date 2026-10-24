@@ -8,7 +8,9 @@ import { solveBridges } from '@/features/exercises/domain/logic/bridges';
 import { solveDebug } from '@/features/exercises/domain/logic/debug';
 import { solveTrain } from '@/features/exercises/domain/logic/train';
 import { solveTreasure } from '@/features/exercises/domain/logic/treasure';
+import { memorySolution } from '@/features/exercises/domain/memory';
 import { cellsOf, HERO_ID, isSolved, solveParking } from '@/features/exercises/domain/parking';
+import { sortSolution } from '@/features/exercises/domain/sort';
 import {
   DIFFICULTIES,
   type Answer,
@@ -17,7 +19,9 @@ import {
   type OrderExercise,
   type Exercise,
   type ParkingExercise,
+  type MemoryExercise,
   type PathExercise,
+  type SortExercise,
   type SpellingExercise,
 } from '@/features/exercises/domain/types';
 import { createSeededRandom } from '@/shared/lib/random';
@@ -57,6 +61,10 @@ function solutionOf(exercise: Exercise): Answer {
       return { kind: 'grid', cells: exercise.solution };
     case 'parking':
       return { kind: 'parking', moves: solveParking(exercise) ?? [] };
+    case 'sort':
+      return { kind: 'sort', placements: sortSolution(exercise) };
+    case 'memory':
+      return { kind: 'memory', pairs: memorySolution(exercise) };
   }
 }
 
@@ -133,6 +141,25 @@ function parkingProblems(exercise: ParkingExercise): string[] {
   ];
 }
 
+function sortProblems(exercise: SortExercise): string[] {
+  const ids = exercise.items.map((item) => item.id);
+  const expected = exercise.bins.reduce((total, bin) => total + bin.expects.length, 0);
+  return [
+    ...(new Set(ids).size !== ids.length ? ['duplicate items'] : []),
+    ...(sortSolution(exercise).length === expected ? [] : ['not enough items for the bins']),
+    ...(exercise.bins.length === 0 ? ['no bin'] : []),
+  ];
+}
+
+function memoryProblems(exercise: MemoryExercise): string[] {
+  const counts = new Map<string, number>();
+  for (const card of exercise.cards) counts.set(card.pair, (counts.get(card.pair) ?? 0) + 1);
+  return [
+    ...([...counts.values()].every((count) => count === 2) ? [] : ['a card without its pair']),
+    ...(exercise.cards.length < 4 ? ['fewer than 2 pairs'] : []),
+  ];
+}
+
 function kindProblems(exercise: Exercise): string[] {
   switch (exercise.kind) {
     case 'dance':
@@ -161,6 +188,10 @@ function kindProblems(exercise: Exercise): string[] {
       return gridProblems(exercise);
     case 'parking':
       return parkingProblems(exercise);
+    case 'sort':
+      return sortProblems(exercise);
+    case 'memory':
+      return memoryProblems(exercise);
   }
 }
 
@@ -174,7 +205,7 @@ describe('default games', () => {
     const ids = DEFAULT_GAMES.map((game) => game.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const game of DEFAULT_GAMES) {
-      expect(game.minAge).toBeGreaterThanOrEqual(5);
+      expect(game.minAge).toBeGreaterThanOrEqual(3);
       expect(game.minAge).toBeLessThanOrEqual(10);
       expect(CATEGORIES.map((category) => category.id)).toContain(game.category);
     }

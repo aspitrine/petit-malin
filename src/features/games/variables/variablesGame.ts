@@ -1,10 +1,17 @@
 import type { ExerciseGenerator } from '@/features/catalog/domain/types';
 import { buildOptions, numberOption } from '@/features/exercises/domain/choice';
-import type { ChoiceExercise, Difficulty } from '@/features/exercises/domain/types';
+import { demoFrame } from '@/features/exercises/domain/code/demonstration';
+import type { ChoiceExercise, Difficulty, DemonstrationFrame } from '@/features/exercises/domain/types';
 import { randomInt, type RandomSource } from '@/shared/lib/random';
-import { keyword, line, program, word, type ProgramLine } from '@/shared/visual/visual';
+import { keyword, line, program, word, type ProgramLine, type VariableMarble } from '@/shared/visual/visual';
+
+interface ValueStep {
+  readonly line: number;
+  readonly values: Readonly<Record<string, number>>;
+}
 
 interface Puzzle {
+  readonly steps: readonly ValueStep[];
   readonly question: string;
   readonly lines: readonly ProgramLine[];
   readonly answer: number;
@@ -19,6 +26,10 @@ const LEVELS: Record<Difficulty, (random: RandomSource) => Puzzle> = {
     const [start, added] = [randomInt(random, 2, 9), randomInt(random, 2, 9)];
     return {
       question: 'Combien de billes à la fin ?',
+      steps: [
+        { line: 0, values: { billes: start } },
+        { line: 1, values: { billes: start + added } },
+      ],
       lines: [set(0, 'billes', String(start)), set(0, 'billes', `billes + ${added}`)],
       answer: start + added,
       mistakes: [start, added, start + added + 1, start + added - 1],
@@ -28,6 +39,11 @@ const LEVELS: Record<Difficulty, (random: RandomSource) => Puzzle> = {
     const [start, added, lost] = [randomInt(random, 5, 12), randomInt(random, 2, 8), randomInt(random, 2, 5)];
     return {
       question: 'Combien de billes à la fin ?',
+      steps: [
+        { line: 0, values: { billes: start } },
+        { line: 1, values: { billes: start + added } },
+        { line: 2, values: { billes: start + added - lost } },
+      ],
       lines: [
         set(0, 'billes', String(start)),
         set(0, 'billes', `billes + ${added}`),
@@ -41,6 +57,10 @@ const LEVELS: Record<Difficulty, (random: RandomSource) => Puzzle> = {
     const [start, added, times] = [randomInt(random, 1, 6), randomInt(random, 2, 5), randomInt(random, 3, 4)];
     return {
       question: 'Combien de billes à la fin ?',
+      steps: [
+        { line: 0, values: { billes: start } },
+        ...Array.from({ length: times }, (_, index) => ({ line: 2, values: { billes: start + (index + 1) * added } })),
+      ],
       lines: [
         set(0, 'billes', String(start)),
         line(0, keyword(`répète ${times} fois`)),
@@ -54,6 +74,11 @@ const LEVELS: Record<Difficulty, (random: RandomSource) => Puzzle> = {
     const [first, added] = [randomInt(random, 2, 6), randomInt(random, 1, 4)];
     return {
       question: 'Combien vaut a à la fin ?',
+      steps: [
+        { line: 0, values: { a: first } },
+        { line: 1, values: { a: first, b: first + added } },
+        { line: 2, values: { a: (first + added) * 2, b: first + added } },
+      ],
       lines: [set(0, 'a', String(first)), set(0, 'b', `a + ${added}`), set(0, 'a', 'b × 2')],
       answer: (first + added) * 2,
       mistakes: [first * 2, first + added, first, first * 2 + added, first + added + 2],
@@ -63,16 +88,21 @@ const LEVELS: Record<Difficulty, (random: RandomSource) => Puzzle> = {
     const [limit, lost, added, times] = [randomInt(random, 5, 8), randomInt(random, 3, 4), randomInt(random, 2, 3), 3];
     // Just under the limit: the first turn adds, the second one takes away, so both branches run.
     const start = randomInt(random, limit - added + 1, limit);
+    const steps: ValueStep[] = [{ line: 0, values: { billes: start } }];
     let billes = start;
     let withoutCondition = start;
     let shorter = start;
     for (let index = 0; index < times; index++) {
-      billes = billes > limit ? billes - lost : billes + added;
+      const over = billes > limit;
+      steps.push({ line: 2, values: { billes } });
+      billes = over ? billes - lost : billes + added;
+      steps.push({ line: over ? 3 : 5, values: { billes } });
       withoutCondition += added;
       if (index < times - 1) shorter = billes;
     }
     return {
       question: 'Combien de billes à la fin ?',
+      steps,
       lines: [
         set(0, 'billes', String(start)),
         line(0, keyword(`répète ${times} fois`)),
@@ -87,6 +117,35 @@ const LEVELS: Record<Difficulty, (random: RandomSource) => Puzzle> = {
   },
 };
 
+function variableFrames(puzzle: Puzzle): DemonstrationFrame[] {
+  const names = [...new Set(puzzle.steps.flatMap((step) => Object.keys(step.values)))];
+  const maxima = names.map((name) => Math.max(...puzzle.steps.map((step) => step.values[name] ?? 0)));
+  const seen = new Set<string>();
+  const capture = (step: ValueStep, caption: string) => {
+    const boxes = names.map((name) => ({ name, value: step.values[name] ?? 0 }));
+    const marbles = maxima.flatMap((max, box) =>
+      Array.from({ length: max }, (_, index): VariableMarble => {
+        const id = `${box}-${index}`;
+        const inside = index < (boxes[box]?.value ?? 0);
+        if (inside) seen.add(id);
+        return { id, box, index, status: inside ? 'inside' : seen.has(id) ? 'removed' : 'reserve' };
+      }),
+    );
+    return demoFrame(
+      caption,
+      { kind: 'program', lines: puzzle.lines, activeLine: step.line },
+      { kind: 'variables', boxes, marbles },
+    );
+  };
+  const frames = [capture({ line: -1, values: {} }, 'On suit le contenu des boîtes pendant le programme.')];
+  for (const step of puzzle.steps)
+    frames.push(capture(step, 'Les billes entrent ou sortent selon l’instruction surlignée.'));
+  const last = puzzle.steps[puzzle.steps.length - 1];
+  if (last)
+    frames.push(capture({ ...last, line: -1 }, 'Le programme est terminé. On lit la valeur dans la bonne boîte.'));
+  return frames;
+}
+
 /** Variables: a box with a name whose content changes line after line ("billes ← billes + 2"). */
 export const variablesGenerator: ExerciseGenerator<ChoiceExercise> = {
   generate(difficulty: Difficulty, random: RandomSource): ChoiceExercise {
@@ -100,6 +159,7 @@ export const variablesGenerator: ExerciseGenerator<ChoiceExercise> = {
       prompt: [program(puzzle.lines)],
       options: buildOptions(random, correct, distractors, 4),
       correctOptionId: correct.id,
+      correction: variableFrames(puzzle),
       subject: JSON.stringify(puzzle.lines),
     };
   },

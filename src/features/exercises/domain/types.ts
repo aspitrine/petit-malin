@@ -56,6 +56,18 @@ export interface ChoiceExercise extends ExerciseBase {
   readonly caption?: string;
   readonly options: readonly ChoiceOption[];
   readonly correctOptionId: string;
+  /** Explain the correct answer before reporting the verdict. */
+  readonly demonstration?: readonly DemonstrationFrame[];
+  /** Execution shown only when opening an animated correction. */
+  readonly correction?: readonly DemonstrationFrame[];
+  /** The prompt disappears after this delay: the child must see it at a glance (subitizing). */
+  readonly flashMs?: number;
+}
+
+export interface DemonstrationFrame {
+  readonly visuals: readonly Visual[];
+  readonly caption: string;
+  readonly sentence?: string;
 }
 
 /** Program a robot with arrows so it reaches the target. */
@@ -201,9 +213,13 @@ export interface CodeProgram {
   readonly procedure: readonly CodeInstruction[];
 }
 
+/** Where the robot plays: a workshop (star, rocks) or a garden (flower, hedges). */
+export type Scenery = 'workshop' | 'garden';
+
 /** Program the robot with a few blocks only: loops ("jusqu'au bout") and procedures keep the program short. */
 export interface CodeExercise extends ExerciseBase {
   readonly kind: 'code';
+  readonly scenery: Scenery;
   readonly cols: number;
   readonly rows: number;
   readonly start: Position;
@@ -215,6 +231,46 @@ export interface CodeExercise extends ExerciseBase {
   readonly maxProcedure: number;
   /** One program that works, shown when the answer is revealed. */
   readonly solution: CodeProgram;
+}
+
+/** Something the child moves into a box: a fruit, a shape, an animal… */
+export interface SortItem {
+  readonly id: string;
+  readonly display: Visual;
+  readonly label: string;
+  /** Items of the same group are interchangeable ("une pomme"). */
+  readonly group: string;
+}
+
+export interface SortBin {
+  readonly id: string;
+  readonly display: Visual;
+  readonly label: string;
+  /** Groups the bin must hold at the end, one entry per item ("apple" three times). */
+  readonly expects: readonly string[];
+}
+
+/** Put items into boxes: a basket of 3 apples, sort by colour, holes of a shape puzzle, from small to big. */
+export interface SortExercise extends ExerciseBase {
+  readonly kind: 'sort';
+  readonly prompt: readonly Visual[];
+  readonly items: readonly SortItem[];
+  readonly bins: readonly SortBin[];
+  /** Bins drawn in a row as numbered slots (seriation) rather than as large boxes. */
+  readonly layout: 'boxes' | 'slots';
+}
+
+export interface Placement {
+  readonly item: string;
+  readonly bin: string;
+}
+
+/** Turn over two cards at a time to find the pairs. */
+export interface MemoryExercise extends ExerciseBase {
+  readonly kind: 'memory';
+  /** Each card shows its pair id's picture; every pair id appears twice. */
+  readonly cards: readonly { readonly pair: string; readonly display: Visual; readonly label: string }[];
+  readonly columns: number;
 }
 
 export interface TrainExercise extends ExerciseBase {
@@ -243,7 +299,9 @@ export type Exercise =
   | DebugExercise
   | CodeExercise
   | TrainExercise
-  | TreasureExercise;
+  | TreasureExercise
+  | SortExercise
+  | MemoryExercise;
 export type ExerciseKind = Exercise['kind'];
 
 export type Answer =
@@ -259,4 +317,7 @@ export type Answer =
   | { readonly kind: 'debug'; readonly program: readonly Direction[] }
   | { readonly kind: 'code'; readonly program: CodeProgram }
   | { readonly kind: 'train'; readonly wagons: readonly number[] }
-  | { readonly kind: 'treasure'; readonly guesses: readonly number[] };
+  | { readonly kind: 'treasure'; readonly guesses: readonly number[] }
+  | { readonly kind: 'sort'; readonly placements: readonly Placement[] }
+  /** Card indexes of the pairs found, in order. */
+  | { readonly kind: 'memory'; readonly pairs: readonly (readonly [number, number])[] };

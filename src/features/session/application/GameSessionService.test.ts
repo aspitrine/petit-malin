@@ -11,6 +11,7 @@ import {
   GameSessionService,
   InvalidSessionTransitionError,
   MAX_REGENERATIONS,
+  NURSERY_ROUNDS,
   subjectOf,
 } from './GameSessionService';
 
@@ -72,6 +73,15 @@ describe('GameSessionService', () => {
     state = service.submit(service.submit(state, wrong), wrong);
     expect(state.status).toBe('revealed');
     expect(state.rounds).toEqual([{ correct: false, attempts: 2 }]);
+  });
+
+  it('keeps nursery sessions short and never reveals the answer to a toddler', () => {
+    const service = createService({}, createTestGame({ minAge: 3 }));
+    let state = service.start('test-game', 1);
+    expect(state.totalRounds).toBe(NURSERY_ROUNDS);
+    for (let attempt = 0; attempt < 5; attempt++) state = service.submit(state, wrong);
+    expect(state.status).toBe('retry');
+    expect(service.submit(state, right).status).toBe('correct');
   });
 
   it('honours a custom number of attempts', () => {

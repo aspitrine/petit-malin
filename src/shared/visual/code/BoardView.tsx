@@ -1,5 +1,7 @@
-import Svg, { Circle, Ellipse, G, Polygon, Rect, Text as SvgText } from 'react-native-svg';
+import { View } from 'react-native';
+import Svg, { Circle, Ellipse, G, Polygon, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
+import { AnimatedPosition } from '@/shared/ui/AnimatedPosition';
 import { colors, fonts, tintPalette } from '@/shared/ui/theme';
 
 import type { Board, Square } from '../visual';
@@ -35,68 +37,98 @@ function Robot({ cell }: { readonly cell: Square }) {
 }
 
 /** A small robot board drawn as one picture, for questions about a program ("Où arrive le robot ?"). */
-export function BoardView({ cols, rows, robot, star, rocks, paint, labels, size }: Board & { readonly size: number }) {
+export function BoardView({
+  cols,
+  rows,
+  robot,
+  star,
+  rocks,
+  paint,
+  labels,
+  trail,
+  size,
+}: Board & { readonly size: number }) {
   const width = PAD * 2 + cols * CELL + (cols - 1) * GAP;
   const height = PAD * 2 + rows * CELL + (rows - 1) * GAP;
   const scale = (size * 2.4) / Math.max(width, height);
   const tintAt = (cell: Square) => paint.find((painted) => painted.col === cell.col && painted.row === cell.row);
   return (
-    <Svg width={width * scale} height={height * scale} viewBox={`0 0 ${width} ${height}`} testID="board">
-      <Rect width={width} height={height} rx={6} fill="#D9663A" />
-      {Array.from({ length: rows }, (_, row) =>
-        Array.from({ length: cols }, (_unused, col) => {
-          const { x, y } = origin({ col, row });
-          const painted = tintAt({ col, row });
+    <View style={{ width: width * scale, height: height * scale }}>
+      <Svg width={width * scale} height={height * scale} viewBox={`0 0 ${width} ${height}`} testID="board">
+        <Rect width={width} height={height} rx={6} fill="#D9663A" />
+        {Array.from({ length: rows }, (_, row) =>
+          Array.from({ length: cols }, (_unused, col) => {
+            const { x, y } = origin({ col, row });
+            const painted = tintAt({ col, row });
+            return (
+              <Rect
+                key={`${col},${row}`}
+                x={x}
+                y={y}
+                width={CELL}
+                height={CELL}
+                rx={3}
+                fill={painted ? tintPalette[painted.tint].fill : '#FFE8DD'}
+              />
+            );
+          }),
+        )}
+        {rocks.map((rock) => {
+          const { x, y } = origin(rock);
           return (
-            <Rect
-              key={`${col},${row}`}
-              x={x}
-              y={y}
-              width={CELL}
-              height={CELL}
-              rx={3}
-              fill={painted ? tintPalette[painted.tint].fill : '#FFE8DD'}
-            />
+            <G key={`rock-${rock.col},${rock.row}`} testID="board-rock">
+              <Ellipse cx={x + 10} cy={y + 12} rx={7.5} ry={5.5} fill="#8C8577" />
+              <Ellipse cx={x + 8.5} cy={y + 10.5} rx={3.5} ry={2} fill="#B3AC9F" />
+            </G>
           );
-        }),
-      )}
-      {rocks.map((rock) => {
-        const { x, y } = origin(rock);
-        return (
-          <G key={`rock-${rock.col},${rock.row}`} testID="board-rock">
-            <Ellipse cx={x + 10} cy={y + 12} rx={7.5} ry={5.5} fill="#8C8577" />
-            <Ellipse cx={x + 8.5} cy={y + 10.5} rx={3.5} ry={2} fill="#B3AC9F" />
-          </G>
-        );
-      })}
-      {star ? (
-        <Polygon
-          testID="board-star"
-          points={starPoints(origin(star).x + 10, origin(star).y + 10.5, 8)}
-          fill={tintPalette.yellow.fill}
-          stroke={tintPalette.yellow.shade}
-          strokeWidth={1}
-        />
+        })}
+        {star ? (
+          <Polygon
+            testID="board-star"
+            points={starPoints(origin(star).x + 10, origin(star).y + 10.5, 8)}
+            fill={tintPalette.yellow.fill}
+            stroke={tintPalette.yellow.shade}
+            strokeWidth={1}
+          />
+        ) : null}
+        {labels.map((label) => {
+          const { x, y } = origin(label);
+          return (
+            <G key={`label-${label.label}`}>
+              <Circle cx={x + 10} cy={y + 10} r={7.5} fill={colors.surface} stroke={colors.ink} strokeWidth={1.4} />
+              <SvgText
+                x={x + 10}
+                y={y + 13.6}
+                fontSize={10}
+                fontFamily={fonts.display}
+                fill={colors.ink}
+                textAnchor="middle"
+              >
+                {label.label}
+              </SvgText>
+            </G>
+          );
+        })}
+        {trail ? (
+          <Polyline
+            points={trail.map((cell) => `${origin(cell).x + 10},${origin(cell).y + 10}`).join(' ')}
+            fill="none"
+            stroke={colors.primaryDark}
+            strokeWidth={2}
+            strokeDasharray="3 2"
+          />
+        ) : null}
+        {robot && trail === undefined ? <Robot cell={robot} /> : null}
+      </Svg>
+      {robot && trail ? (
+        <AnimatedPosition x={origin(robot).x * scale} y={origin(robot).y * scale}>
+          <View testID={`board-robot-at-${robot.col}-${robot.row}`}>
+            <Svg width={CELL * scale} height={CELL * scale} viewBox="4 4 20 20">
+              <Robot cell={{ col: 0, row: 0 }} />
+            </Svg>
+          </View>
+        </AnimatedPosition>
       ) : null}
-      {labels.map((label) => {
-        const { x, y } = origin(label);
-        return (
-          <G key={`label-${label.label}`}>
-            <Circle cx={x + 10} cy={y + 10} r={7.5} fill={colors.surface} stroke={colors.ink} strokeWidth={1.4} />
-            <SvgText
-              x={x + 10}
-              y={y + 13.6}
-              fontSize={10}
-              fontFamily={fonts.display}
-              fill={colors.ink}
-              textAnchor="middle"
-            >
-              {label.label}
-            </SvgText>
-          </G>
-        );
-      })}
-      {robot ? <Robot cell={robot} /> : null}
-    </Svg>
+    </View>
   );
 }

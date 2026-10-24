@@ -33,7 +33,7 @@ export function RoundFeedbackContent({
       <FeedbackBanner status={status} />
       {status === 'revealed' ? (
         correction ? (
-          <ExerciseView exercise={exercise} status="revealed" onAnswer={() => undefined} />
+          <ExerciseView exercise={exercise} status="revealed" onAnswer={() => undefined} animateCorrection />
         ) : (
           <Button label="Voir la correction" icon={Lightbulb} variant="neutral" onPress={() => setCorrection(true)} />
         )

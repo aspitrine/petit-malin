@@ -5,6 +5,7 @@ import { colors, fonts, radius, spacing } from '@/shared/ui/theme';
 import { AngleView } from './AngleView';
 import { BaseTenView } from './BaseTenView';
 import { ClockView } from './ClockView';
+import { ActorsView } from './code/ActorsView';
 import { BinaryView } from './code/BinaryView';
 import { BoardView } from './code/BoardView';
 import { GraphView } from './code/GraphView';
@@ -12,12 +13,14 @@ import { NetworkView } from './code/NetworkView';
 import { ProgramView } from './code/ProgramView';
 import { StacksView } from './code/StacksView';
 import { TurtleView } from './code/TurtleView';
+import { VariablesView } from './code/VariablesView';
 import { CoordinatesView } from './CoordinatesView';
 import { DrawingView } from './drawings/DrawingView';
 import { FractionView } from './FractionView';
 import { MoneyView } from './MoneyView';
 import { NumberLineView } from './NumberLineView';
 import { PictureView } from './PictureView';
+import { SceneView } from './SceneView';
 import { ShapeView } from './ShapeView';
 import { SolidView } from './SolidView';
 import { SquaresView } from './SquaresView';
@@ -48,14 +51,20 @@ function Copies({ picture, count, size }: { picture: PictureVisual['picture']; c
 /** Exhaustive switch: adding a visual kind fails compilation until it has a renderer. */
 export function VisualView({ visual, size }: { visual: Visual; size: number }) {
   switch (visual.kind) {
+    case 'scene':
+      return <SceneView subject={visual.subject} place={visual.place} size={size} />;
     case 'picture':
       return visual.count === undefined ? (
-        <PictureView picture={visual.picture} size={size} />
+        <PictureView
+          picture={visual.picture}
+          size={size * (visual.scale ?? 1)}
+          silhouette={visual.silhouette ?? false}
+        />
       ) : (
         <Copies picture={visual.picture} count={visual.count} size={size} />
       );
     case 'shape':
-      return <ShapeView shape={visual.shape} tint={visual.tint} size={size} />;
+      return <ShapeView shape={visual.shape} tint={visual.tint} size={size} hole={visual.hole ?? false} />;
     case 'text':
       return (
         <Text
@@ -126,6 +135,7 @@ export function VisualView({ visual, size }: { visual: Visual; size: number }) {
         <BoardView
           cols={visual.cols}
           rows={visual.rows}
+          {...(visual.trail === undefined ? {} : { trail: visual.trail })}
           rocks={visual.rocks}
           paint={visual.paint}
           labels={visual.labels}
@@ -135,17 +145,48 @@ export function VisualView({ visual, size }: { visual: Visual; size: number }) {
         />
       );
     case 'program':
-      return <ProgramView lines={visual.lines} size={size} />;
+      return (
+        <ProgramView
+          lines={visual.lines}
+          size={size}
+          {...(visual.activeLine === undefined ? {} : { activeLine: visual.activeLine })}
+        />
+      );
     case 'binary':
       return <BinaryView bits={visual.bits} size={size} />;
     case 'turtle':
-      return <TurtleView points={visual.points} size={size} />;
+      return (
+        <TurtleView
+          points={visual.points}
+          size={size}
+          {...(visual.playback === undefined ? {} : { playback: visual.playback })}
+          {...(visual.canvas === undefined ? {} : { canvas: visual.canvas })}
+        />
+      );
     case 'graph':
       return <GraphView nodes={visual.nodes} edges={visual.edges} size={size} />;
     case 'network':
-      return <NetworkView inputs={visual.inputs} comparators={visual.comparators} size={size} />;
+      return (
+        <NetworkView
+          inputs={visual.inputs}
+          comparators={visual.comparators}
+          size={size}
+          {...(visual.playback === undefined ? {} : { playback: visual.playback })}
+        />
+      );
     case 'stacks':
-      return <StacksView stacks={visual.stacks} crane={visual.crane} size={size} />;
+      return (
+        <StacksView
+          stacks={visual.stacks}
+          crane={visual.crane}
+          size={size}
+          {...(visual.playback === undefined ? {} : { playback: visual.playback })}
+        />
+      );
+    case 'actors':
+      return <ActorsView actors={visual.actors} size={size} />;
+    case 'variables':
+      return <VariablesView boxes={visual.boxes} marbles={visual.marbles} size={size} />;
   }
 }
 

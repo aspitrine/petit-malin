@@ -1,5 +1,6 @@
 import type { ExerciseGenerator } from '@/features/catalog/domain/types';
 import { buildOptions, textOption } from '@/features/exercises/domain/choice';
+import { networkDemonstration } from '@/features/exercises/domain/code/demonstration';
 import type { ChoiceExercise, Difficulty } from '@/features/exercises/domain/types';
 import { randomInt, sample, type RandomSource } from '@/shared/lib/random';
 import { network, type Comparator } from '@/shared/visual/visual';
@@ -68,6 +69,7 @@ export const sortingNetworkGenerator: ExerciseGenerator<ChoiceExercise> = {
         prompt: [network(inputs, comparators)],
         options: buildOptions(random, correct, [...distinct].map(textOption), 3),
         correctOptionId: correct.id,
+        demonstration: networkDemonstration(inputs, comparators),
         subject: JSON.stringify([inputs, comparators]),
       };
     }

@@ -53,6 +53,8 @@ export function spoilerOf(exercise: Exercise): Spoiler | null {
     case 'code':
     case 'train':
     case 'treasure':
+    case 'sort':
+    case 'memory':
       return null;
   }
 }

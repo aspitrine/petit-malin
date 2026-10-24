@@ -96,12 +96,18 @@ function ProgramRow({ title, instructions, max, active, onSelect }: ProgramRowPr
 }
 
 /** Lightbot-like: a main program and an optional procedure P1, each with a few slots only. */
-export function CodeExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<CodeExercise>) {
+export function CodeExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<CodeExercise>) {
   const [program, setProgram] = useState<CodeProgram>(EMPTY);
   const [row, setRow] = useState<Row>('main');
   const [launched, setLaunched] = useState<CodeProgram | null>(null);
   const [pending, setPending] = useState<CodeProgram | null>(null);
 
+  const displayedProgram = status === 'revealed' ? exercise.solution : program;
   const shown = status === 'revealed' ? exercise.solution : launched;
   const run = useMemo(() => (shown ? runCode(exercise, exercise.start, shown) : null), [exercise, shown]);
   const step = useWalkStep(run, () => {
@@ -143,7 +149,7 @@ export function CodeExerciseView({ exercise, status, onAnswer }: ExerciseViewPro
       <View role="radiogroup" aria-label="Programme à modifier" style={styles.rows}>
         <ProgramRow
           title="Programme"
-          instructions={program.main}
+          instructions={displayedProgram.main}
           max={exercise.maxMain}
           active={row === 'main'}
           onSelect={() => setRow('main')}
@@ -151,7 +157,7 @@ export function CodeExerciseView({ exercise, status, onAnswer }: ExerciseViewPro
         {exercise.maxProcedure > 0 ? (
           <ProgramRow
             title="P1"
-            instructions={program.procedure}
+            instructions={displayedProgram.procedure}
             max={exercise.maxProcedure}
             active={row === 'procedure'}
             onSelect={() => setRow('procedure')}
@@ -159,68 +165,72 @@ export function CodeExerciseView({ exercise, status, onAnswer }: ExerciseViewPro
         ) : null}
       </View>
 
-      <View style={styles.palette}>
-        {exercise.blocks.includes('step')
-          ? DIRECTIONS.map((direction) => (
-              <IconButton
-                key={`step-${direction}`}
-                icon={ARROWS[direction].icon}
-                label={ARROWS[direction].label}
-                color={colors.surface}
-                background={palette.strong}
-                disabled={!interactive || full}
-                onPress={() => add({ op: 'step', direction })}
-              />
-            ))
-          : null}
-        {exercise.blocks.includes('slide')
-          ? DIRECTIONS.map((direction) => (
-              <IconButton
-                key={`slide-${direction}`}
-                icon={SLIDES[direction].icon}
-                label={SLIDES[direction].label}
-                color={colors.surface}
-                background={palette.dark}
-                disabled={!interactive || full}
-                onPress={() => add({ op: 'slide', direction })}
-              />
-            ))
-          : null}
-        {exercise.blocks.includes('call') ? (
-          <Pressable
-            role="button"
-            aria-label="Appeler P1"
-            aria-disabled={!interactive || full || row === 'procedure'}
-            disabled={!interactive || full || row === 'procedure'}
-            onPress={() => add({ op: 'call' })}
-            style={[styles.callButton, (!interactive || full || row === 'procedure') && styles.disabled]}
-          >
-            <Text style={styles.callButtonText}>P1</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      {!(animateCorrection && status === 'revealed') ? (
+        <>
+          <View style={styles.palette}>
+            {exercise.blocks.includes('step')
+              ? DIRECTIONS.map((direction) => (
+                  <IconButton
+                    key={`step-${direction}`}
+                    icon={ARROWS[direction].icon}
+                    label={ARROWS[direction].label}
+                    color={colors.surface}
+                    background={palette.strong}
+                    disabled={!interactive || full}
+                    onPress={() => add({ op: 'step', direction })}
+                  />
+                ))
+              : null}
+            {exercise.blocks.includes('slide')
+              ? DIRECTIONS.map((direction) => (
+                  <IconButton
+                    key={`slide-${direction}`}
+                    icon={SLIDES[direction].icon}
+                    label={SLIDES[direction].label}
+                    color={colors.surface}
+                    background={palette.dark}
+                    disabled={!interactive || full}
+                    onPress={() => add({ op: 'slide', direction })}
+                  />
+                ))
+              : null}
+            {exercise.blocks.includes('call') ? (
+              <Pressable
+                role="button"
+                aria-label="Appeler P1"
+                aria-disabled={!interactive || full || row === 'procedure'}
+                disabled={!interactive || full || row === 'procedure'}
+                onPress={() => add({ op: 'call' })}
+                style={[styles.callButton, (!interactive || full || row === 'procedure') && styles.disabled]}
+              >
+                <Text style={styles.callButtonText}>P1</Text>
+              </Pressable>
+            ) : null}
+          </View>
 
-      <View style={styles.actions}>
-        <View style={styles.action}>
-          <Button
-            label="Effacer"
-            icon={Backspace}
-            variant="neutral"
-            disabled={!interactive || editing.length === 0}
-            onPress={erase}
-          />
-        </View>
-        <View style={styles.action}>
-          <Button
-            label="Go !"
-            accessibilityLabel="Lancer le robot"
-            icon={Play}
-            variant="success"
-            disabled={!interactive || program.main.length === 0}
-            onPress={launch}
-          />
-        </View>
-      </View>
+          <View style={styles.actions}>
+            <View style={styles.action}>
+              <Button
+                label="Effacer"
+                icon={Backspace}
+                variant="neutral"
+                disabled={!interactive || editing.length === 0}
+                onPress={erase}
+              />
+            </View>
+            <View style={styles.action}>
+              <Button
+                label="Go !"
+                accessibilityLabel="Lancer le robot"
+                icon={Play}
+                variant="success"
+                disabled={!interactive || program.main.length === 0}
+                onPress={launch}
+              />
+            </View>
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -238,7 +248,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   activeRow: { borderColor: palette.strong },
-  rowTitle: { width: 92, fontFamily: fonts.display, color: colors.ink, fontSize: fontSize.body },
+  rowTitle: { width: 116, fontFamily: fonts.display, color: colors.ink, fontSize: fontSize.body },
   program: {
     flex: 1,
     flexDirection: 'row',

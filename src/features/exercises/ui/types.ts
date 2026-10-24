@@ -6,6 +6,7 @@ export interface ExerciseViewProps<E extends Exercise = Exercise> {
   readonly exercise: E;
   readonly status: SessionStatus;
   readonly onAnswer: (answer: Answer) => void;
+  readonly animateCorrection?: boolean;
 }
 
 export function isInteractive(status: SessionStatus): boolean {

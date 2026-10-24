@@ -1,5 +1,6 @@
 import type { ExerciseGenerator } from '@/features/catalog/domain/types';
 import { buildOptions, numbered } from '@/features/exercises/domain/choice';
+import { robotDemonstration } from '@/features/exercises/domain/code/demonstration';
 import { labelCells } from '@/features/exercises/domain/code/labels';
 import { cellKey, DIRECTIONS, isInside, samePosition, step, type Grid } from '@/features/exercises/domain/grid';
 import type { ChoiceExercise, ChoiceOption, Difficulty, Direction, Position } from '@/features/exercises/domain/types';
@@ -135,6 +136,25 @@ function attempt(random: RandomSource, level: Level): ChoiceExercise | null {
     const reached = endOf(applyRule(other, paint, start));
     return !reached || !samePosition(reached, end);
   });
+  const lines = ruleLines(rule);
+  const decisions = trail.slice(0, -1).map((position) => {
+    const tint = paint.find((cell) => samePosition(cell, position))?.tint;
+    const matched = (tint === 'red' || tint === 'blue') && rule.when[tint] !== undefined;
+    const activeLine = matched ? (tint === 'blue' && rule.when.red !== undefined ? 2 : 1) : lines.length - 1;
+    return {
+      line: activeLine,
+      caption: matched
+        ? `Case ${tint === 'red' ? 'rouge' : 'bleue'} : on suit la flèche du « si ».`
+        : 'La couleur ne correspond pas : on suit la flèche du « sinon ».',
+    };
+  });
+  const demonstration = robotDemonstration(
+    { cols: COLS, rows: ROWS, rocks: [], paint, labels: [], star: end },
+    trail,
+    lines,
+    decisions,
+    level.question === 'where',
+  );
 
   if (level.question === 'where') {
     const cells = wrong
@@ -151,6 +171,12 @@ function attempt(random: RandomSource, level: Level): ChoiceExercise | null {
       ],
       options: labelled.options,
       correctOptionId: labelled.correctOptionId,
+      demonstration: demonstration.map((frame) => ({
+        caption: frame.caption,
+        visuals: frame.visuals.map((visual) =>
+          visual.kind === 'board' ? { ...visual, labels: labelled.labels } : visual,
+        ),
+      })),
       subject: JSON.stringify([start, paint, rule]),
     };
   }
@@ -164,6 +190,7 @@ function attempt(random: RandomSource, level: Level): ChoiceExercise | null {
     prompt: [board({ cols: COLS, rows: ROWS, robot: start, star: end, rocks: [], paint, labels: [] })],
     options: numbered(options, 'Programme'),
     correctOptionId: correct.id,
+    demonstration,
     subject: JSON.stringify([start, paint, rule]),
   };
 }

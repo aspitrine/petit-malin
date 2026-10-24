@@ -2,6 +2,8 @@ import { solveBridges } from '@/features/exercises/domain/logic/bridges';
 import { solveDebug } from '@/features/exercises/domain/logic/debug';
 import { solveTrain } from '@/features/exercises/domain/logic/train';
 import { solveTreasure } from '@/features/exercises/domain/logic/treasure';
+import { memorySolution } from '@/features/exercises/domain/memory';
+import { sortSolution } from '@/features/exercises/domain/sort';
 import type { Answer, Exercise } from '@/features/exercises/domain/types';
 import { defined } from '@/shared/test/assert';
 
@@ -21,6 +23,10 @@ export function logicAnswer(exercise: Exercise): Answer {
       return { kind: 'train', wagons: solveTrain(exercise) };
     case 'treasure':
       return { kind: 'treasure', guesses: solveTreasure(exercise) };
+    case 'sort':
+      return { kind: 'sort', placements: sortSolution(exercise) };
+    case 'memory':
+      return { kind: 'memory', pairs: memorySolution(exercise) };
     case 'choice':
     case 'path':
     case 'order':

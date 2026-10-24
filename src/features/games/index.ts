@@ -12,9 +12,13 @@ import {
   fraction,
   graphemes,
   groups,
+  hole,
   money,
   picture,
+  scaled,
+  scene,
   shape,
+  silhouette,
   solid,
   symbol,
   text,
@@ -24,11 +28,16 @@ import { affixesGenerator } from './affixes/affixesGame';
 import { agreementGenerator } from './agreement/agreementGame';
 import { anglesGenerator } from './angles/anglesGame';
 import { arithmeticGenerator } from './arithmetic/arithmeticGame';
+import { asManyGenerator } from './asMany/asManyGame';
+import { babyAnimalsGenerator } from './babyAnimals/babyAnimalsGame';
 import { battleshipGenerator } from './battleship/battleshipGame';
+import { beadsGenerator } from './beads/beadsGame';
 import { bigNumbersGenerator } from './bigNumbers/bigNumbersGame';
+import { bigSortGenerator } from './bigSort/bigSortGame';
 import { binaryCardsGenerator } from './binaryCards/binaryCardsGame';
 import { bridgesGenerator } from './bridges/bridgesGame';
 import { calendarGenerator } from './calendar/calendarGame';
+import { capitalLettersGenerator } from './capitalLetters/capitalLettersGame';
 import { clockGenerator } from './clock/clockGame';
 import { colorRulesGenerator } from './colorRules/colorRulesGame';
 import { comprehensionGenerator } from './comprehension/comprehensionGame';
@@ -53,23 +62,29 @@ import { fractionsGenerator } from './fractions/fractionsGame';
 import { fractionsPlusGenerator } from './fractionsPlus/fractionsPlusGame';
 import { functionsGenerator } from './functions/functionsGame';
 import { gardenerGenerator } from './gardener/gardenerGame';
+import { glanceGenerator } from './glance/glanceGame';
 import { historyGenerator } from './history/historyGame';
 import { homophonesGenerator } from './homophones/homophonesGame';
 import { homophonesPlusGenerator } from './homophonesPlus/homophonesPlusGame';
 import { initialSoundGenerator } from './initialSound/initialSoundGame';
+import { marketBasketGenerator } from './marketBasket/marketBasketGame';
+import { memoryGenerator } from './memory/memoryGame';
 import { mentalMathGenerator } from './mentalMath/mentalMathGame';
 import { mentalMathPlusGenerator } from './mentalMathPlus/mentalMathPlusGame';
 import { mirrorGenerator } from './mirror/mirrorGame';
 import { moneyGenerator } from './money/moneyGame';
 import { muddyCityGenerator } from './muddyCity/muddyCityGame';
 import { multiplicationGenerator } from './multiplication/multiplicationGame';
+import { myDayGenerator } from './myDay/myDayGame';
 import { numberLineGenerator } from './numberLine/numberLineGame';
 import { numberOrderGenerator } from './numberOrder/numberOrderGame';
 import { oddOneOutGenerator } from './oddOneOut/oddOneOutGame';
+import { oppositesGenerator } from './opposites/oppositesGame';
 import { parityMagicGenerator } from './parityMagic/parityMagicGame';
 import { parkingGenerator } from './parking/parkingGame';
 import { pastParticipleGenerator } from './pastParticiple/pastParticipleGame';
 import { perimeterAreaGenerator } from './perimeterArea/perimeterAreaGame';
+import { pictureBookGenerator } from './pictureBook/pictureBookGame';
 import { pixelsGenerator } from './pixels/pixelsGame';
 import { placeValueGenerator } from './placeValue/placeValueGame';
 import { proceduresGenerator } from './procedures/proceduresGame';
@@ -77,13 +92,17 @@ import { proportionalityGenerator } from './proportionality/proportionalityGame'
 import { readAndFindGenerator } from './readAndFind/readAndFindGame';
 import { readingGenerator } from './reading/readingGame';
 import { readProgramGenerator } from './readProgram/readProgramGame';
+import { rhymesGenerator } from './rhymes/rhymesGame';
 import { robotPathGenerator } from './robotPath/robotPathGame';
 import { secretMessagesGenerator } from './secretMessages/secretMessagesGame';
 import { sentenceDictationGenerator } from './sentenceDictation/sentenceDictationGame';
 import { sentenceKindsGenerator } from './sentenceKinds/sentenceKindsGame';
 import { sentenceOrderGenerator } from './sentenceOrder/sentenceOrderGame';
 import { sequenceGenerator } from './sequence/sequenceGame';
+import { shadowsGenerator } from './shadows/shadowsGame';
+import { shapePuzzleGenerator } from './shapePuzzle/shapePuzzleGame';
 import { shapesGenerator } from './shapes/shapesGame';
+import { sizeOrderGenerator } from './sizeOrder/sizeOrderGame';
 import { solarSystemGenerator } from './solarSystem/solarSystemGame';
 import { solidsGenerator } from './solids/solidsGame';
 import { sortingNetworkGenerator } from './sortingNetwork/sortingNetworkGame';
@@ -97,12 +116,167 @@ import { trickyPluralsGenerator } from './trickyPlurals/trickyPluralsGame';
 import { turtleLoopsGenerator } from './turtleLoops/turtleLoopsGame';
 import { variablesGenerator } from './variables/variablesGame';
 import { waterStatesGenerator } from './waterStates/waterStatesGame';
+import { weatherClothesGenerator } from './weatherClothes/weatherClothesGame';
+import { whereIsCatGenerator } from './whereIsCat/whereIsCatGame';
 import { wordClassesGenerator } from './wordClasses/wordClassesGame';
 import { wordClassesPlusGenerator } from './wordClassesPlus/wordClassesPlusGame';
 import { wordMeaningGenerator } from './wordMeaning/wordMeaningGame';
 import { wordProblemsGenerator } from './wordProblems/wordProblemsGame';
 
 export const DEFAULT_GAMES: readonly GameDefinition[] = [
+  {
+    id: 'picture-book',
+    minAge: 3,
+    title: "L'imagier parlant",
+    description: 'Écoute le mot et montre la bonne image.',
+    cover: picture('cat'),
+    category: 'vocabulary',
+    generator: pictureBookGenerator,
+  },
+  {
+    id: 'glance',
+    minAge: 3,
+    title: "D'un coup d'œil",
+    description: 'Combien y en a-t-il ? Regarde vite, sans compter.',
+    cover: picture('ladybug', 3),
+    category: 'numbers',
+    generator: glanceGenerator,
+  },
+  {
+    id: 'beads',
+    minAge: 3,
+    title: 'Les colliers de perles',
+    description: 'Continue le collier : quelle perle vient ensuite ?',
+    cover: shape('circle', 'pink'),
+    category: 'logic',
+    generator: beadsGenerator,
+  },
+  {
+    id: 'rhymes',
+    minAge: 4,
+    title: 'Les rimes',
+    description: 'Trouve le mot qui finit pareil.',
+    cover: picture('sheep'),
+    category: 'sounds',
+    generator: rhymesGenerator,
+  },
+  {
+    id: 'opposites',
+    minAge: 4,
+    title: 'Le contraire',
+    description: 'Grand ou petit, jour ou nuit : montre le contraire.',
+    cover: scaled('elephant', 1),
+    category: 'vocabulary',
+    generator: oppositesGenerator,
+  },
+  {
+    id: 'baby-animals',
+    minAge: 3,
+    title: 'Les animaux et leurs petits',
+    description: 'Qui fait « meuh » ? Le poussin est le petit de qui ?',
+    cover: picture('hen'),
+    category: 'world',
+    generator: babyAnimalsGenerator,
+  },
+  {
+    id: 'market-basket',
+    minAge: 3,
+    title: 'Le panier du marché',
+    description: 'Mets dans le panier le bon nombre de fruits.',
+    cover: picture('basket'),
+    category: 'numbers',
+    generator: marketBasketGenerator,
+  },
+  {
+    id: 'big-sort',
+    minAge: 3,
+    title: 'Le grand tri',
+    description: 'Range chaque objet dans la bonne boîte.',
+    cover: shape('square', 'yellow'),
+    category: 'logic',
+    generator: bigSortGenerator,
+  },
+  {
+    id: 'size-order',
+    minAge: 4,
+    title: 'Du plus petit au plus grand',
+    description: 'Range les images par taille.',
+    cover: picture('bear'),
+    category: 'logic',
+    generator: sizeOrderGenerator,
+  },
+  {
+    id: 'shape-puzzle',
+    minAge: 3,
+    title: "Le puzzle d'encastrement",
+    description: 'Mets chaque forme dans son trou.',
+    cover: hole('star'),
+    category: 'geometry',
+    generator: shapePuzzleGenerator,
+  },
+  {
+    id: 'memory',
+    minAge: 3,
+    title: 'Le memory',
+    description: 'Retourne les cartes et trouve les paires.',
+    cover: picture('owl'),
+    category: 'logic',
+    generator: memoryGenerator,
+  },
+  {
+    id: 'shadows',
+    minAge: 3,
+    title: 'Les ombres',
+    description: 'À qui est cette ombre ?',
+    cover: silhouette('rabbit'),
+    category: 'logic',
+    generator: shadowsGenerator,
+  },
+  {
+    id: 'where-is-cat',
+    minAge: 4,
+    title: 'Où est le chat ?',
+    description: 'Sur, sous, dans, devant, derrière : montre la bonne image.',
+    cover: scene('cat', 'under'),
+    category: 'geometry',
+    generator: whereIsCatGenerator,
+  },
+  {
+    id: 'my-day',
+    minAge: 4,
+    title: 'Ma journée',
+    description: "Le matin, le soir : qu'est-ce qui vient ensuite ?",
+    cover: picture('moon'),
+    category: 'world',
+    generator: myDayGenerator,
+  },
+  {
+    id: 'weather-clothes',
+    minAge: 3,
+    title: "Habille l'ours",
+    description: "Soleil, pluie ou neige : que met l'ours pour sortir ?",
+    cover: drawing('bonnet'),
+    category: 'world',
+    generator: weatherClothesGenerator,
+  },
+  {
+    id: 'capital-letters',
+    minAge: 4,
+    title: 'Les lettres capitales',
+    description: 'Trouve la même lettre, puis la lettre que tu entends.',
+    cover: text('A'),
+    category: 'reading',
+    generator: capitalLettersGenerator,
+  },
+  {
+    id: 'as-many',
+    minAge: 4,
+    title: 'Autant que',
+    description: 'Trouve la boîte où il y en a autant.',
+    cover: picture('balloon', 3),
+    category: 'numbers',
+    generator: asManyGenerator,
+  },
   {
     id: 'dance',
     minAge: 7,
@@ -229,7 +403,7 @@ export const DEFAULT_GAMES: readonly GameDefinition[] = [
     minAge: 8,
     title: 'Le robot jardinier',
     description: 'Avance « jusqu’au bout » pour aller loin avec peu de blocs.',
-    cover: picture('flower'),
+    cover: drawing('flower'),
     category: 'code',
     generator: gardenerGenerator,
   },

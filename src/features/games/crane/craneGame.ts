@@ -4,6 +4,8 @@ import type { ChoiceExercise, ChoiceOption, Difficulty } from '@/features/exerci
 import { randomInt, sample, type RandomSource } from '@/shared/lib/random';
 import { arrow, keyword, line, program, stacks, type ProgramLine, type Tint } from '@/shared/visual/visual';
 
+import { executeCrane } from './cranePlayback';
+
 export type CraneCommand =
   | { readonly op: 'take' }
   | { readonly op: 'drop' }
@@ -21,36 +23,9 @@ const toRight: CraneCommand = { op: 'move', side: 'right' };
 const toLeft: CraneCommand = { op: 'move', side: 'left' };
 const repeat = (times: number, ...body: readonly CraneCommand[]): CraneCommand => ({ op: 'repeat', times, body });
 
-const MAX_HEIGHT = 4;
-
-/** Runs the crane; null when it grabs nothing, drops nothing, leaves the yard or piles too high. */
+/** Runs the same physical sequence used by the animated correction. */
 export function operate(yard: Yard, commands: readonly CraneCommand[]): Yard | null {
-  const columns = yard.stacks.map((column) => [...column]);
-  let crane = yard.crane;
-  const hand: { held: Tint | null } = { held: null };
-  const run = (list: readonly CraneCommand[]): boolean =>
-    list.every((command) => {
-      const column = columns[crane];
-      switch (command.op) {
-        case 'take': {
-          const top = column?.pop();
-          if (hand.held !== null || top === undefined) return false;
-          hand.held = top;
-          return true;
-        }
-        case 'drop':
-          if (hand.held === null || !column || column.length >= MAX_HEIGHT) return false;
-          column.push(hand.held);
-          hand.held = null;
-          return true;
-        case 'move':
-          crane += command.side === 'right' ? 1 : -1;
-          return crane >= 0 && crane < columns.length;
-        case 'repeat':
-          return Array.from({ length: command.times }).every(() => run(command.body));
-      }
-    });
-  return run(commands) && hand.held === null ? { stacks: columns, crane } : null;
+  return executeCrane(yard, commands, craneLines(commands))?.yard ?? null;
 }
 
 export function craneLines(commands: readonly CraneCommand[], indent = 0): ProgramLine[] {
@@ -154,8 +129,9 @@ export const craneGenerator: ExerciseGenerator<ChoiceExercise> = {
   generate(difficulty: Difficulty, random: RandomSource): ChoiceExercise {
     const yard = startYard(random, difficulty);
     const plan = PLANS[difficulty](random);
-    const result = operate(yard, plan.correct);
-    if (!result) throw new Error('Impossible crane plan');
+    const execution = executeCrane(yard, plan.correct, craneLines(plan.correct));
+    if (!execution) throw new Error('Impossible crane plan');
+    const result = execution.yard;
     const valid = plan.mistakes
       .map((mistake) => ({ mistake, yard: operate(yard, mistake) }))
       .filter((entry): entry is { mistake: readonly CraneCommand[]; yard: Yard } => entry.yard !== null)
@@ -182,6 +158,7 @@ export const craneGenerator: ExerciseGenerator<ChoiceExercise> = {
         prompt: [stacks(yard.stacks, yard.crane), stacks(result.stacks, result.crane)],
         options: numbered(options, 'Programme'),
         correctOptionId: correct.id,
+        correction: execution.frames,
         subject: yardKey(yard),
       };
     }
@@ -198,6 +175,7 @@ export const craneGenerator: ExerciseGenerator<ChoiceExercise> = {
       prompt: [program(craneLines(plan.correct)), stacks(yard.stacks, yard.crane)],
       options: numbered(options, 'Piles'),
       correctOptionId: correct.id,
+      correction: execution.frames,
       subject: yardKey(yard),
     };
   },

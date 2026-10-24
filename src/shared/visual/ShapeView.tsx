@@ -27,7 +27,24 @@ function Outline({ shape, fill, stroke }: { shape: ShapeKind; fill: string; stro
   }
 }
 
-export function ShapeView({ shape, tint, size }: { shape: ShapeKind; tint: Tint; size: number }) {
+export function ShapeView({
+  shape,
+  tint,
+  size,
+  hole = false,
+}: {
+  shape: ShapeKind;
+  tint: Tint;
+  size: number;
+  hole?: boolean;
+}) {
+  if (hole) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 100 100" testID={`hole-${shape}`}>
+        <Outline shape={shape} fill="#6B5A48" stroke="#4A3D30" />
+      </Svg>
+    );
+  }
   const { fill, shade } = tintPalette[tint];
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" testID={`shape-${shape}-${tint}`}>

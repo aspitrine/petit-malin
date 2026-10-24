@@ -1,13 +1,12 @@
 import { Eye, Play } from 'phosphor-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { at } from '@/shared/lib/collections';
 import { Button } from '@/shared/ui/Button';
 import { IconButton } from '@/shared/ui/IconButton';
 import { colors, radius } from '@/shared/ui/theme';
-import { INK } from '@/shared/visual/drawings/palette';
+import { RockDrawing } from '@/shared/visual/drawings/garden';
 import { RobotDrawing } from '@/shared/visual/drawings/RobotDrawing';
 import { ShapeView } from '@/shared/visual/ShapeView';
 
@@ -30,21 +29,12 @@ interface DebugRun {
   readonly submit: boolean;
 }
 
-function Rock({ size }: { readonly size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 40 40" testID="rock">
-      <Path
-        d="M5 30 Q4 18 13 12 Q20 6 28 11 Q37 16 35 29 Q34 35 20 35 Q6 35 5 30 Z"
-        fill="#9C97AE"
-        stroke={INK}
-        strokeWidth={2.5}
-      />
-      <Path d="M14 18 Q18 15 22 17" stroke="#C9C5D6" strokeWidth={2.5} fill="none" strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-export function DebugExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<DebugExercise>) {
+export function DebugExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<DebugExercise>) {
   const [program, setProgram] = useState(exercise.program);
   const [run, setRun] = useState<DebugRun | null>(null);
   const solution = useMemo(() => solveDebug(exercise) ?? exercise.program, [exercise]);
@@ -58,6 +48,7 @@ export function DebugExerciseView({ exercise, status, onAnswer }: ExerciseViewPr
       if (run?.submit === true && isInteractive(status)) onAnswer({ kind: 'debug', program: run.program });
     },
     STEP_MS,
+    animateCorrection && revealed,
   );
   const interactive = isInteractive(status) && !playback.busy;
   const ended = result !== null && !playback.busy;
@@ -91,7 +82,7 @@ export function DebugExerciseView({ exercise, status, onAnswer }: ExerciseViewPr
                 ]}
               >
                 {exercise.obstacles.some((rock) => samePosition(rock, point)) ? (
-                  <Rock size={cell * 0.75} />
+                  <RockDrawing size={cell * 0.75} />
                 ) : samePosition(exercise.target, point) ? (
                   <ShapeView shape="star" tint="yellow" size={cell * 0.6} />
                 ) : null}

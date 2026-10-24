@@ -28,7 +28,7 @@ describe('ExerciseView', () => {
         onAnswer={vi.fn()}
       />,
     );
-    expect(screen.getByTestId('robot-grid')).toBeTruthy();
+    expect(screen.getByTestId('robot-grid-workshop')).toBeTruthy();
   });
 
   it('renders a spelling exercise', () => {

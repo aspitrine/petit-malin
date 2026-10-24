@@ -11,6 +11,7 @@ import { PictureView } from '@/shared/visual/PictureView';
 import type { SpellingExercise } from '../domain/types';
 import { isVowel } from './letters';
 import { isInteractive, type ExerciseViewProps } from './types';
+import { useCorrectionProgress } from './useCorrectionProgress';
 
 const TILE = 58;
 
@@ -18,15 +19,23 @@ function Letter({ letter }: { letter: string }) {
   return <Text style={[styles.letter, { color: isVowel(letter) ? colors.vowel : colors.consonant }]}>{letter}</Text>;
 }
 
-export function SpellingExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<SpellingExercise>) {
+export function SpellingExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<SpellingExercise>) {
   /** Indexes of the tiles placed in the slots, in order (tiles may share the same letter). */
   const [picked, setPicked] = useState<number[]>([]);
   const interactive = isInteractive(status);
   const length = exercise.word.length;
+  const revealedCount = useCorrectionProgress(length, animateCorrection && status === 'revealed');
 
   const placed = picked.map((index) => at(exercise.tiles, index));
   const slots =
-    status === 'revealed' ? exercise.word.split('') : Array.from({ length }, (_, index) => placed[index] ?? '');
+    status === 'revealed'
+      ? Array.from({ length }, (_, index) => (index < revealedCount ? exercise.word.charAt(index) : ''))
+      : Array.from({ length }, (_, index) => placed[index] ?? '');
 
   const place = (tileIndex: number) => {
     if (picked.length < length) setPicked((current) => [...current, tileIndex]);
@@ -60,33 +69,37 @@ export function SpellingExerciseView({ exercise, status, onAnswer }: ExerciseVie
         ))}
       </View>
 
-      <View style={styles.tray}>
-        {exercise.tiles.map((letter, index) => {
-          const used = picked.includes(index);
-          return (
-            <Pressable
-              key={index}
-              role="button"
-              aria-label={`Lettre ${letter}`}
-              disabled={!interactive || used}
-              onPress={() => place(index)}
-              style={({ pressed }) => [styles.tile, used && styles.used, pressed && styles.pressed]}
-            >
-              {used ? null : <Letter letter={letter} />}
-            </Pressable>
-          );
-        })}
-      </View>
+      {!(animateCorrection && status === 'revealed') ? (
+        <>
+          <View style={styles.tray}>
+            {exercise.tiles.map((letter, index) => {
+              const used = picked.includes(index);
+              return (
+                <Pressable
+                  key={index}
+                  role="button"
+                  aria-label={`Lettre ${letter}`}
+                  disabled={!interactive || used}
+                  onPress={() => place(index)}
+                  style={({ pressed }) => [styles.tile, used && styles.used, pressed && styles.pressed]}
+                >
+                  {used ? null : <Letter letter={letter} />}
+                </Pressable>
+              );
+            })}
+          </View>
 
-      <Button
-        label="Valider"
-        icon={CheckCircle}
-        variant="success"
-        disabled={!interactive || picked.length !== length}
-        onPress={() => {
-          onAnswer({ kind: 'spelling', letters: placed });
-        }}
-      />
+          <Button
+            label="Valider"
+            icon={CheckCircle}
+            variant="success"
+            disabled={!interactive || picked.length !== length}
+            onPress={() => {
+              onAnswer({ kind: 'spelling', letters: placed });
+            }}
+          />
+        </>
+      ) : null}
     </View>
   );
 }

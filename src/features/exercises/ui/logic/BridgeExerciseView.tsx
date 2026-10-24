@@ -104,11 +104,18 @@ function Stump({ size, ready }: { readonly size: number; readonly ready: boolean
   );
 }
 
-export function BridgeExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<BridgeExercise>) {
+export function BridgeExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<BridgeExercise>) {
   const [moves, setMoves] = useState<readonly BridgeMove[]>([]);
   /** Number of moves before each action, to undo a whole walk at once. */
   const [history, setHistory] = useState<readonly number[]>([]);
-  const [playing, setPlaying] = useState<Playing | null>(null);
+  const [playing, setPlaying] = useState<Playing | null>(
+    animateCorrection && status === 'revealed' ? { kind: 'replay' } : null,
+  );
   const solution = useMemo(() => solveBridges(exercise) ?? [], [exercise]);
   const revealed = status === 'revealed';
   const state = replayBridges(exercise, revealed ? solution : moves) ?? initialBridgeState(exercise);
@@ -119,6 +126,7 @@ export function BridgeExerciseView({ exercise, status, onAnswer }: ExerciseViewP
         onAnswer({ kind: 'bridge', moves });
     },
     playing?.kind === 'walk' ? HOP_MS : REPLAY_MS,
+    animateCorrection && revealed,
   );
   const replaying = playing?.kind === 'replay' && playback.busy;
   const shown = replaying ? (replayBridges(exercise, solution.slice(0, playback.index)) ?? state) : state;

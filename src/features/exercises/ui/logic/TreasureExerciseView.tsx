@@ -9,21 +9,31 @@ import { colors, radius, spacing } from '@/shared/ui/theme';
 import { ChestDrawing, HouseDrawing } from '@/shared/visual/drawings/objects';
 import type { Tint } from '@/shared/visual/visual';
 
-import { treasureRange } from '../../domain/logic/treasure';
+import { solveTreasure, treasureRange } from '../../domain/logic/treasure';
 import type { TreasureExercise } from '../../domain/types';
 import { isInteractive, type ExerciseViewProps } from '../types';
+import { useCorrectionProgress } from '../useCorrectionProgress';
 import { Hint, logicStyles as s, Scene } from './LogicKit';
 import { usePlayback } from './usePlayback';
 
 const PER_ROW = 5;
 const ROOFS: readonly Tint[] = ['red', 'blue', 'green', 'orange', 'purple'];
 
-export function TreasureExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<TreasureExercise>) {
-  const [guesses, setGuesses] = useState<readonly number[]>([]);
+export function TreasureExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<TreasureExercise>) {
+  const [attempts, setGuesses] = useState<readonly number[]>([]);
+  const correcting = animateCorrection && status === 'revealed';
+  const solution = solveTreasure(exercise);
+  const correction = useCorrectionProgress(solution.length, correcting, 800);
+  const guesses = correcting ? solution.slice(0, correction) : attempts;
   const playback = usePlayback(1, () => {
     if (isInteractive(status)) onAnswer({ kind: 'treasure', guesses });
   });
-  const revealed = status === 'revealed';
+  const revealed = status === 'revealed' && (!correcting || correction === solution.length);
   const range = revealed ? { min: exercise.target, max: exercise.target } : treasureRange(exercise, guesses);
   const last = guesses[guesses.length - 1];
   const found = last === exercise.target || revealed;

@@ -7,6 +7,7 @@ import { CodeExerciseView, instructionLabel } from './CodeExerciseView';
 
 const exercise: CodeExercise = {
   kind: 'code',
+  scenery: 'workshop',
   instruction: '',
   cols: 4,
   rows: 2,
@@ -86,6 +87,20 @@ describe('CodeExerciseView', () => {
     rerender(<CodeExerciseView exercise={exercise} status="revealed" onAnswer={vi.fn()} />);
     walk(5);
     expect(screen.getByTestId('cell-3-1-robot')).toBeTruthy();
+  });
+
+  it('plants a flower among hedges in the garden', () => {
+    render(
+      <CodeExerciseView
+        exercise={{ ...exercise, scenery: 'garden', obstacles: [{ col: 1, row: 1 }] }}
+        status="answering"
+        onAnswer={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('robot-grid-garden')).toBeTruthy();
+    expect(screen.getByTestId('flower')).toBeTruthy();
+    expect(screen.getByTestId('hedge')).toBeTruthy();
+    expect(screen.queryByTestId('rock')).toBeNull();
   });
 
   it('names every block', () => {

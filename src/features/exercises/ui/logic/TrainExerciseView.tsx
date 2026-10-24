@@ -1,5 +1,5 @@
 import { ArrowCounterClockwise, CheckCircle } from 'phosphor-react-native';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { at } from '@/shared/lib/collections';
@@ -11,6 +11,7 @@ import type { Tint } from '@/shared/visual/visual';
 import { isTrainSolution, moveWagon, solveTrain } from '../../domain/logic/train';
 import type { TrainExercise } from '../../domain/types';
 import { isInteractive, type ExerciseViewProps } from '../types';
+import { useCorrectionProgress } from '../useCorrectionProgress';
 import { DraggableWagon } from './DraggableWagon';
 import { Hint, logicStyles as s, MovingSprite, Scene } from './LogicKit';
 import { usePlayback } from './usePlayback';
@@ -20,7 +21,12 @@ const ENGINE = 70;
 /** Colours follow the wagons' starting places, never their numbers: they give no hint. */
 const TINTS: readonly Tint[] = ['yellow', 'green', 'blue', 'orange', 'pink'];
 
-export function TrainExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<TrainExercise>) {
+export function TrainExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<TrainExercise>) {
   const [order, setOrder] = useState({ exercise, wagons: exercise.wagons });
   const wagons = order.exercise === exercise ? order.wagons : exercise.wagons;
   const beforeDrag = useRef(wagons);
@@ -30,7 +36,20 @@ export function TrainExerciseView({ exercise, status, onAnswer }: ExerciseViewPr
     if (isInteractive(status)) onAnswer({ kind: 'train', wagons });
   });
   const revealed = status === 'revealed';
-  const shown = revealed ? solveTrain(exercise) : wagons;
+  const sorting = useMemo(() => {
+    const states: (readonly number[])[] = [exercise.wagons];
+    let current = exercise.wagons;
+    for (const [index, number] of solveTrain(exercise).entries()) {
+      const from = current.indexOf(number);
+      if (from !== index) {
+        current = moveWagon(current, from, index);
+        states.push(current);
+      }
+    }
+    return states;
+  }, [exercise]);
+  const correction = useCorrectionProgress(sorting.length - 1, animateCorrection && revealed, 700);
+  const shown = revealed ? at(sorting, correction) : wagons;
   const interactive = isInteractive(status) && !playback.busy;
   const cell = Math.min(64, (TRACK - ENGINE) / exercise.wagons.length);
   /** Wheels of the wagons and of the engine all rest on the rail. */

@@ -9,24 +9,35 @@ import type { PictureId } from './visual';
 interface PictureViewProps {
   readonly picture: PictureId;
   readonly size: number;
+  /** Paints the whole picture in ink: its shadow. */
+  readonly silhouette?: boolean;
   /** Lets tests and stories swap the illustration set. */
   readonly illustrations?: typeof ILLUSTRATIONS;
 }
 
-export function PictureView({ picture, size, illustrations = ILLUSTRATIONS }: PictureViewProps) {
+export function PictureView({ picture, size, silhouette = false, illustrations = ILLUSTRATIONS }: PictureViewProps) {
   const source = illustrations[picture];
   if (source !== undefined) {
     return (
-      <Image testID={`picture-${picture}`} source={source} style={{ width: size, height: size }} resizeMode="contain" />
+      <Image
+        testID={silhouette ? `silhouette-${picture}` : `picture-${picture}`}
+        source={source}
+        style={[{ width: size, height: size }, silhouette && { tintColor: colors.ink }]}
+        resizeMode="contain"
+      />
     );
   }
   const Icon = FALLBACK_ICONS[picture] ?? GENERIC_ICON;
   return (
     <View
-      testID={`picture-${picture}`}
+      testID={silhouette ? `silhouette-${picture}` : `picture-${picture}`}
       style={[styles.fallback, { width: size, height: size, borderRadius: size / 2 }]}
     >
-      <Icon size={size * 0.62} weight="duotone" color={colors.primary} />
+      <Icon
+        size={size * 0.62}
+        weight={silhouette ? 'fill' : 'duotone'}
+        color={silhouette ? colors.ink : colors.primary}
+      />
     </View>
   );
 }

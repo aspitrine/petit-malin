@@ -43,8 +43,17 @@ describe('GameScreen', () => {
     press('Aide');
     const help = screen.getByRole('dialog', { name: 'Aide' });
     expect(within(help).getByText('Ranger du plus petit au plus grand')).toBeTruthy();
-    expect(within(help).getByText('Un exemple')).toBeTruthy();
-    expect(within(screen.getByTestId('screen-content')).queryByText('Un exemple')).toBeNull();
+    expect(within(help).getByRole('button', { name: 'Voir un exercice corrigé' })).toBeTruthy();
+    expect(
+      within(screen.getByTestId('screen-content')).queryByRole('button', { name: 'Voir un exercice corrigé' }),
+    ).toBeNull();
+    press('Voir un exercice corrigé');
+    expect(within(help).getByText('Exemple corrigé')).toBeTruthy();
+    expect(within(help).getByTestId('exercise-example')).toBeTruthy();
+    expect(screen.queryByText('Bravo !')).toBeNull();
+    expect(wagon.getAttribute('aria-pressed')).toBe('true');
+    press('Retour aux règles');
+    expect(within(help).getByRole('button', { name: 'Voir un exercice corrigé' })).toBeTruthy();
     press('Reprendre le jeu');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(wagon.getAttribute('aria-pressed')).toBe('true');

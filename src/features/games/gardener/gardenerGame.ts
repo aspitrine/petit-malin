@@ -91,7 +91,8 @@ function attempt(random: RandomSource, level: Level): CodeExercise | null {
   const decoration = sample(random, free, Math.min(free.length, randomInt(random, 1, 3)));
   const exercise: CodeExercise = {
     kind: 'code',
-    instruction: 'Amène le robot sur l’étoile. Le bloc « jusqu’au bout » avance tant que la route est libre.',
+    scenery: 'garden',
+    instruction: 'Amène le robot jusqu’à la fleur. Le bloc « jusqu’au bout » avance tant que le chemin est libre.',
     cols: level.cols,
     rows: level.rows,
     start,

@@ -28,7 +28,7 @@ export interface ExerciseGenerator<E extends Exercise = Exercise> {
   generate(difficulty: Difficulty, random: RandomSource): E;
 }
 
-export type TargetAge = 5 | 6 | 7 | 8 | 9 | 10;
+export type TargetAge = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 export interface GameDefinition {
   /** Entry age for the first level, not a limit on the harder levels. */

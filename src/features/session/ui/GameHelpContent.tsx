@@ -1,11 +1,37 @@
-import { BookOpen, X } from 'phosphor-react-native';
+import { ArrowLeft, BookOpen, Play, X } from 'phosphor-react-native';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { GameHelp } from '@/features/catalog/domain/gameHelp';
+import type { Exercise } from '@/features/exercises/domain/types';
+import { DemonstrationView } from '@/features/exercises/ui/code/DemonstrationView';
+import { Button } from '@/shared/ui/Button';
 import { IconButton } from '@/shared/ui/IconButton';
 import { colors, fonts, fontSize, radius, spacing } from '@/shared/ui/theme';
 
-export function GameHelpContent({ help, onClose }: { readonly help: GameHelp; readonly onClose: () => void }) {
+export function GameHelpContent({
+  help,
+  onClose,
+  example,
+}: {
+  readonly help: GameHelp;
+  readonly onClose: () => void;
+  readonly example?: Exercise | undefined;
+}) {
+  const [exampleOpen, setExampleOpen] = useState(false);
+  if (exampleOpen && example)
+    return (
+      <>
+        <View style={styles.header}>
+          <IconButton icon={ArrowLeft} label="Retour aux règles" size={48} onPress={() => setExampleOpen(false)} />
+          <Text role="heading" style={styles.title}>
+            Exemple corrigé
+          </Text>
+          <IconButton icon={X} label="Fermer l’aide" size={48} onPress={onClose} />
+        </View>
+        <DemonstrationView exercise={example} autoStart />
+      </>
+    );
   return (
     <>
       <View style={styles.header}>
@@ -16,7 +42,8 @@ export function GameHelpContent({ help, onClose }: { readonly help: GameHelp; re
         <IconButton icon={X} label="Fermer l’aide" size={48} onPress={onClose} />
       </View>
       <Text style={styles.body}>{help.rule}</Text>
-      {help.example.length > 0 ? (
+      {example ? <Button label="Voir un exercice corrigé" icon={Play} onPress={() => setExampleOpen(true)} /> : null}
+      {help.example.length > 0 && example === undefined ? (
         <View style={styles.example}>
           <Text style={styles.label}>Un exemple</Text>
           <Text style={styles.body}>{help.example}</Text>
@@ -46,9 +73,9 @@ export function GameHelpContent({ help, onClose }: { readonly help: GameHelp; re
               ))}
               {part.examples.length > 0 ? (
                 <View style={styles.example}>
-                  {part.examples.map((example) => (
-                    <Text key={example} style={styles.body}>
-                      {example}
+                  {part.examples.map((sentence) => (
+                    <Text key={sentence} style={styles.body}>
+                      {sentence}
                     </Text>
                   ))}
                 </View>

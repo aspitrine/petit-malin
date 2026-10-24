@@ -64,10 +64,17 @@ function Bin({
   );
 }
 
-export function FactoryExerciseView({ exercise, status, onAnswer }: ExerciseViewProps<FactoryExercise>) {
+export function FactoryExerciseView({
+  exercise,
+  status,
+  onAnswer,
+  animateCorrection = false,
+}: ExerciseViewProps<FactoryExercise>) {
   const [selectedStation, setSelectedStation] = useState(0);
   const [rules, setRules] = useState<readonly (FactoryRule | null)[]>(exercise.rules.map(() => null));
-  const [tested, setTested] = useState<readonly FactoryRule[] | null>(null);
+  const [tested, setTested] = useState<readonly FactoryRule[] | null>(
+    animateCorrection && status === 'revealed' ? exercise.rules : null,
+  );
   const count = exercise.parcels.length;
   const frames = count * 2;
   const playback = usePlayback(
@@ -79,6 +86,7 @@ export function FactoryExerciseView({ exercise, status, onAnswer }: ExerciseView
         onAnswer({ kind: 'factory', rules: tested, leftOnMatch: exercise.leftOnMatch });
     },
     FRAME_MS,
+    animateCorrection && status === 'revealed',
   );
   const revealed = status === 'revealed';
   const running = playback.busy;
