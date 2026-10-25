@@ -5,15 +5,15 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { categoryPalette } from '@/features/catalog/ui/categoryPalette';
 import { at } from '@/shared/lib/collections';
 import { Button } from '@/shared/ui/Button';
-import { IconButton } from '@/shared/ui/IconButton';
 import { Bobbing, NATIVE_DRIVER, quad, Reaction, type Mood } from '@/shared/ui/motion';
-import { colors, fonts, fontSize, radius, shadows, spacing } from '@/shared/ui/theme';
+import { colors, fonts, fontSize, MIN_TOUCH_SIZE, radius, shadows, spacing } from '@/shared/ui/theme';
 import { FlowerDrawing, HedgeDrawing, RockDrawing } from '@/shared/visual/drawings/garden';
 import { RobotDrawing } from '@/shared/visual/drawings/RobotDrawing';
 import { ShapeView } from '@/shared/visual/ShapeView';
 
 import { DIRECTIONS, isObstacle, samePosition, shortestPath, walk, type WalkResult } from '../domain/grid';
 import type { Direction, PathExercise, Position, Scenery } from '../domain/types';
+import { DraggableItem, useDropZones, type Point } from './DraggableItem';
 import { isInteractive, type ExerciseViewProps } from './types';
 
 export const ARROWS: Record<Direction, { icon: ComponentType<IconProps>; label: string }> = {
@@ -24,6 +24,7 @@ export const ARROWS: Record<Direction, { icon: ComponentType<IconProps>; label: 
 };
 
 const BOARD_WIDTH = 320;
+const nothing = (): void => undefined;
 const palette = categoryPalette.logic;
 
 /** Time the robot takes for one step on the board. */
@@ -242,6 +243,23 @@ export function PathExerciseView({
   const full = program.length >= exercise.maxMoves;
   const displayedProgram = status === 'revealed' ? solution : program;
 
+  // Arrows are dragged into the program (or tapped); an arrow dragged out of it (or tapped) is removed.
+  const zones = useDropZones<'program'>();
+  const [aiming, setAiming] = useState(false);
+  const remove = (index: number) => setProgram((current) => current.filter((_, position) => position !== index));
+  const append = (direction: Direction) =>
+    setProgram((current) => (current.length >= exercise.maxMoves ? current : [...current, direction]));
+  const dragTo = (inside: (point: Point) => void, outside: (point: Point) => void, tap: () => void) => ({
+    onStart: zones.measureAll,
+    onMove: (point: Point) => setAiming(zones.zoneAt(point) !== null),
+    onDrop: (point: Point) => {
+      setAiming(false);
+      if (zones.zoneAt(point) === null) outside(point);
+      else inside(point);
+    },
+    onTap: tap,
+  });
+
   const launch = () => {
     setPending(program);
     setLaunched({ moves: program });
@@ -254,16 +272,40 @@ export function PathExerciseView({
       <View style={styles.programRow}>
         <View
           testID="robot-program"
+          ref={zones.register('program')}
+          collapsable={false}
           aria-label={`Programme : ${displayedProgram.length} sur ${exercise.maxMoves} flèches`}
-          style={[styles.program, { height: Math.max(52, Math.ceil(exercise.maxMoves / 5) * 38 + spacing.sm * 2) }]}
+          style={[
+            styles.program,
+            aiming && styles.aiming,
+            { height: Math.max(52, Math.ceil(exercise.maxMoves / 5) * 38 + spacing.sm * 2) },
+          ]}
         >
-          {displayedProgram.length === 0 ? <Text style={styles.placeholder}>Ajoute des flèches</Text> : null}
+          {displayedProgram.length === 0 ? <Text style={styles.placeholder}>Glisse des flèches ici</Text> : null}
           {displayedProgram.map((direction, index) => {
             const Icon = ARROWS[direction].icon;
-            return (
-              <View key={index} style={styles.chip}>
+            const chip = (
+              <View style={styles.chip}>
                 <Icon size={20} weight="bold" color={colors.surface} />
               </View>
+            );
+            return status === 'revealed' ? (
+              <View key={index}>{chip}</View>
+            ) : (
+              <DraggableItem
+                key={index}
+                label={`Retirer la flèche ${index + 1} : ${ARROWS[direction].label}`}
+                testID={`program-${index}`}
+                disabled={!interactive}
+                selected={false}
+                {...dragTo(
+                  nothing,
+                  () => remove(index),
+                  () => remove(index),
+                )}
+              >
+                {chip}
+              </DraggableItem>
             );
           })}
         </View>
@@ -275,17 +317,27 @@ export function PathExerciseView({
       {!(animateCorrection && status === 'revealed') ? (
         <>
           <View style={styles.arrows}>
-            {DIRECTIONS.map((direction) => (
-              <IconButton
-                key={direction}
-                icon={ARROWS[direction].icon}
-                label={ARROWS[direction].label}
-                color={colors.surface}
-                background={palette.strong}
-                disabled={!interactive || full}
-                onPress={() => setProgram((current) => [...current, direction])}
-              />
-            ))}
+            {DIRECTIONS.map((direction) => {
+              const Icon = ARROWS[direction].icon;
+              return (
+                <DraggableItem
+                  key={direction}
+                  label={ARROWS[direction].label}
+                  testID={`arrow-${direction}`}
+                  disabled={!interactive || full}
+                  selected={false}
+                  {...dragTo(
+                    () => append(direction),
+                    nothing,
+                    () => append(direction),
+                  )}
+                >
+                  <View style={[styles.arrow, (!interactive || full) && styles.arrowDisabled]}>
+                    <Icon size={MIN_TOUCH_SIZE * 0.48} weight="bold" color={colors.surface} />
+                  </View>
+                </DraggableItem>
+              );
+            })}
           </View>
 
           <View style={styles.actions}>
@@ -350,6 +402,17 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSunken,
   },
+  aiming: { backgroundColor: colors.surface, borderWidth: 3, borderColor: palette.strong, borderStyle: 'dashed' },
+  arrow: {
+    width: MIN_TOUCH_SIZE,
+    height: MIN_TOUCH_SIZE,
+    borderRadius: MIN_TOUCH_SIZE / 2,
+    backgroundColor: palette.strong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: shadows.soft,
+  },
+  arrowDisabled: { opacity: 0.4 },
   placeholder: { fontFamily: fonts.body, color: colors.muted, fontSize: fontSize.body },
   chip: {
     width: 34,

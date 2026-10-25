@@ -28,13 +28,17 @@ describe('FactoryExerciseView', () => {
     press('Tester');
     expect(disabled('Machine 1')).toBe(true);
     expect(parcelsIn('factory-queue')).toBe(1);
+    expect(parcelsIn('factory-conveyor')).toBe(1);
     tick();
     expect(screen.getByTestId('rail-no')).toBeTruthy();
     expect(screen.getByText('Bien rangé !')).toBeTruthy();
-    tick(2);
+    // While the first parcel drops into its bin, the second one is already in the machine.
+    expect(parcelsIn('factory-conveyor')).toBe(2);
+    // The second parcel follows right behind the first one.
+    tick();
     expect(screen.getByTestId('rail-yes')).toBeTruthy();
     expect(parcelsIn('factory-deliveries-no')).toBe(1);
-    tick(4);
+    tick(3);
     expect(answer).not.toHaveBeenCalled();
     tick();
     expect(answer).toHaveBeenCalledExactlyOnceWith({
@@ -55,7 +59,7 @@ describe('FactoryExerciseView', () => {
     press('Tester');
     tick();
     expect(screen.getByText('Oups, pas dans la bonne caisse.')).toBeTruthy();
-    tick(7);
+    tick(5);
     expect(answer).toHaveBeenCalledExactlyOnceWith({
       kind: 'factory',
       rules: ['square', 'square'],
@@ -67,7 +71,7 @@ describe('FactoryExerciseView', () => {
     press('Machine 1');
     press('Tester');
     expect(disabled('Machine 1 : Pas rouges')).toBe(true);
-    tick(8);
+    tick(6);
     expect(answer).toHaveBeenCalledTimes(2);
   });
   it('reveals the rules and replays them without answering', () => {

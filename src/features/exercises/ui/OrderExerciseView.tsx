@@ -1,15 +1,18 @@
 import { CheckCircle } from 'phosphor-react-native';
-import { Fragment, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Fragment } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { at } from '@/shared/lib/collections';
 import { Button } from '@/shared/ui/Button';
+import { Reaction } from '@/shared/ui/motion';
 import { colors, fonts, radius, shadows, spacing } from '@/shared/ui/theme';
 import { VisualView } from '@/shared/visual/VisualView';
 
 import type { OrderExercise } from '../domain/types';
+import { DraggableItem } from './DraggableItem';
 import { isInteractive, type ExerciseViewProps } from './types';
 import { useCorrectionProgress } from './useCorrectionProgress';
+import { useTileSlots } from './useTileSlots';
 
 const PIECE_HEIGHT = 56;
 const PROMPT_SIZE = 96;
@@ -20,26 +23,17 @@ export function OrderExerciseView({
   onAnswer,
   animateCorrection = false,
 }: ExerciseViewProps<OrderExercise>) {
-  /** Indexes of the tiles placed in the slots, in order (two tiles may carry the same text). */
-  const [picked, setPicked] = useState<number[]>([]);
-  const interactive = isInteractive(status);
   const length = exercise.solution.length;
+  const { slots, hovered, zones, handlers } = useTileSlots(length);
+  const interactive = isInteractive(status);
   const revealedCount = useCorrectionProgress(length, animateCorrection && status === 'revealed');
+  const pieceOf = (tile: number | null): string => (tile === null ? '' : at(exercise.tiles, tile));
+  const complete = slots.every((tile) => tile !== null);
 
   const slotWidth = Math.max(
     PIECE_HEIGHT,
     Math.max(...exercise.tiles.map((piece) => piece.length)) * 15 + spacing.sm * 2 + 6,
   );
-  const placed = picked.map((index) => at(exercise.tiles, index));
-  const slots =
-    status === 'revealed'
-      ? Array.from({ length }, (_, index) => (index < revealedCount ? at(exercise.solution, index) : ''))
-      : Array.from({ length }, (_, index) => placed[index] ?? '');
-
-  const place = (tileIndex: number) => {
-    if (picked.length < length) setPicked((current) => [...current, tileIndex]);
-  };
-  const remove = (slotIndex: number) => setPicked((current) => current.filter((_, index) => index !== slotIndex));
 
   return (
     <View style={styles.container}>
@@ -52,45 +46,70 @@ export function OrderExerciseView({
       ) : null}
 
       <View style={styles.row}>
-        {slots.map((piece, index) => (
-          <Fragment key={index}>
-            {index > 0 && exercise.separator !== undefined ? (
-              <Text style={styles.separator}>{exercise.separator}</Text>
-            ) : null}
-            <Pressable
-              role="button"
-              aria-label={piece ? `Case ${index + 1} : ${piece}` : `Case ${index + 1} vide`}
-              disabled={!interactive || !piece}
-              onPress={() => remove(index)}
-              style={[
-                styles.slot,
-                { width: slotWidth },
-                piece !== '' && styles.slotFilled,
-                status === 'correct' && styles.slotCorrect,
-              ]}
-            >
-              {piece ? <Text style={styles.piece}>{piece}</Text> : null}
-            </Pressable>
-          </Fragment>
-        ))}
+        {slots.map((tile, index) => {
+          const solution = index < revealedCount ? at(exercise.solution, index) : '';
+          const piece = status === 'revealed' ? solution : pieceOf(tile);
+          return (
+            <Fragment key={index}>
+              {index > 0 && exercise.separator !== undefined ? (
+                <Text style={styles.separator}>{exercise.separator}</Text>
+              ) : null}
+              <View
+                ref={zones.register(index)}
+                collapsable={false}
+                testID={`slot-zone-${index}`}
+                aria-label={piece ? undefined : `Case ${index + 1} vide`}
+                style={[
+                  styles.slot,
+                  { width: slotWidth },
+                  piece !== '' && styles.slotFilled,
+                  hovered === index && styles.slotHovered,
+                  status === 'correct' && styles.slotCorrect,
+                ]}
+              >
+                {status === 'revealed' ? (
+                  piece ? (
+                    <Text aria-label={`Case ${index + 1} : ${piece}`} style={styles.piece}>
+                      {piece}
+                    </Text>
+                  ) : null
+                ) : tile === null ? null : (
+                  <DraggableItem
+                    label={`Case ${index + 1} : ${piece}`}
+                    testID={`slot-${index}`}
+                    disabled={!interactive}
+                    selected={false}
+                    {...handlers(tile)}
+                  >
+                    <Reaction mood={status === 'correct' ? 'happy' : 'idle'}>
+                      <Text style={styles.piece}>{piece}</Text>
+                    </Reaction>
+                  </DraggableItem>
+                )}
+              </View>
+            </Fragment>
+          );
+        })}
       </View>
 
       {!(animateCorrection && status === 'revealed') ? (
         <>
           <View style={styles.tray}>
             {exercise.tiles.map((piece, index) => {
-              const used = picked.includes(index);
+              const used = slots.includes(index);
               return (
-                <Pressable
+                <DraggableItem
                   key={index}
-                  role="button"
-                  aria-label={`Étiquette ${piece}`}
+                  label={`Étiquette ${piece}`}
+                  testID={`tile-${index}`}
                   disabled={!interactive || used}
-                  onPress={() => place(index)}
-                  style={({ pressed }) => [styles.tile, used && styles.used, pressed && styles.pressed]}
+                  selected={false}
+                  {...handlers(index)}
                 >
-                  <Text style={[styles.piece, used && styles.hidden]}>{piece}</Text>
-                </Pressable>
+                  <View style={[styles.tile, used && styles.used]}>
+                    <Text style={[styles.piece, used && styles.hidden]}>{piece}</Text>
+                  </View>
+                </DraggableItem>
               );
             })}
           </View>
@@ -99,9 +118,9 @@ export function OrderExerciseView({
             label="Valider"
             icon={CheckCircle}
             variant="success"
-            disabled={!interactive || picked.length !== length}
+            disabled={!interactive || !complete}
             onPress={() => {
-              onAnswer({ kind: 'order', pieces: placed });
+              onAnswer({ kind: 'order', pieces: slots.map(pieceOf) });
             }}
           />
         </>
@@ -138,6 +157,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   slotFilled: { borderStyle: 'solid', borderColor: colors.inkSoft, backgroundColor: colors.surface },
+  slotHovered: { borderColor: colors.primary, backgroundColor: colors.surface, transform: [{ scale: 1.06 }] },
   slotCorrect: { borderColor: colors.success, backgroundColor: colors.successSoft },
   tray: {
     flexDirection: 'row',
@@ -163,7 +183,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   used: { backgroundColor: 'rgba(255,255,255,0.35)', boxShadow: 'none' },
-  pressed: { transform: [{ scale: 0.92 }] },
   piece: { fontFamily: fonts.reading, fontSize: 24, color: colors.ink },
   /** Keeps the tile's width so the tray does not jump when a piece is taken. */
   hidden: { opacity: 0 },

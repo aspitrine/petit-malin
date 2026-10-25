@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { textOption } from '@/features/exercises/domain/choice';
 import type { ChoiceOption } from '@/features/exercises/domain/types';
 import type { SessionStatus } from '@/features/session/application/GameSessionService';
+import { drag, hostOf, layOut } from '@/test/drag';
 import { choiceExercise } from '@/test/testUtils';
 
 import { ChoiceExerciseView, isPhraseChoice, optionSizeOf } from './ChoiceExerciseView';
@@ -35,6 +36,52 @@ describe('ChoiceExerciseView', () => {
   it('hides an empty prompt', () => {
     render(<ChoiceExerciseView exercise={choiceExercise({ prompt: [] })} status="answering" onAnswer={vi.fn()} />);
     expect(screen.queryByTestId('choice-prompt')).toBeNull();
+    expect(screen.getByTestId('choice-target')).toBeTruthy();
+  });
+
+  it('answers when an option is dragged onto the question, not when dropped beside it', () => {
+    vi.useFakeTimers();
+    const onAnswer = vi.fn();
+    render(<ChoiceExerciseView exercise={choiceExercise()} status="answering" onAnswer={onAnswer} />);
+    layOut(screen.getByTestId('choice-prompt'), 0, 0, 200);
+    layOut(hostOf('option-b-idle'), 300, 300, 100);
+    drag('option-b-idle', 400, 0);
+    expect(onAnswer).not.toHaveBeenCalled();
+    drag('option-b-idle', -250, -250);
+    expect(onAnswer).toHaveBeenCalledWith({ kind: 'choice', optionId: 'b' });
+    vi.useRealTimers();
+  });
+
+  it('answers once when the browser clicks after a pointer tap or a drop', () => {
+    vi.useFakeTimers();
+    const onAnswer = vi.fn();
+    render(<ChoiceExerciseView exercise={choiceExercise()} status="answering" onAnswer={onAnswer} />);
+    layOut(screen.getByTestId('choice-prompt'), 0, 0, 200);
+    layOut(hostOf('option-a-idle'), 300, 300, 100);
+    drag('option-a-idle', 0, 0);
+    fireEvent.click(screen.getByTestId('option-a-idle'));
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+    drag('option-a-idle', -250, -250);
+    fireEvent.click(screen.getByTestId('option-a-idle'));
+    expect(onAnswer).toHaveBeenCalledTimes(2);
+    // Later, a click without any pointer gesture (keyboard, screen reader) still answers.
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    fireEvent.click(screen.getByTestId('option-a-idle'));
+    expect(onAnswer).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+  });
+
+  it('takes a drop on the empty target when there is no prompt', () => {
+    vi.useFakeTimers();
+    const onAnswer = vi.fn();
+    render(<ChoiceExerciseView exercise={choiceExercise({ prompt: [] })} status="answering" onAnswer={onAnswer} />);
+    layOut(screen.getByTestId('choice-target'), 0, 0, 200);
+    layOut(hostOf('option-a-idle'), 300, 300, 100);
+    drag('option-a-idle', -250, -250);
+    expect(onAnswer).toHaveBeenCalledWith({ kind: 'choice', optionId: 'a' });
+    vi.useRealTimers();
   });
 
   it('sends the chosen option', () => {

@@ -171,6 +171,23 @@ describe('GameScreen', () => {
     expect(within(screen.getByTestId('screen-content')).queryByTestId('option-a-right')).toBeNull();
   });
 
+  it('celebrates a run of rounds won at the first attempt', async () => {
+    renderGame({ roundsPerSession: 3 });
+    press('réponse A');
+    expect(screen.getByTestId('confetti')).toBeTruthy();
+    expect(screen.queryByTestId('streak')).toBeNull();
+    press('Continuer');
+    await screen.findByText('Question 2');
+    press('réponse A');
+    expect(screen.getByText('2 bonnes réponses d’affilée !')).toBeTruthy();
+    expect(screen.getByLabelText('Série de 2')).toBeTruthy();
+    press('Continuer');
+    await screen.findByText('Question 3');
+    press('réponse B');
+    expect(screen.queryByTestId('confetti')).toBeNull();
+    expect(screen.getByLabelText('Série de 2')).toBeTruthy();
+  });
+
   it('unlocks and offers the next level after a good session', async () => {
     const { onPlayLevel } = renderGame({ roundsPerSession: 1 });
     press('réponse A');

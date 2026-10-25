@@ -119,7 +119,13 @@ function rectanglePerimeter(random: RandomSource): Question {
     instruction: `Un rectangle mesure ${length} cm de long et ${width} cm de large. Quel est son périmètre ?`,
     prompt: [],
     answer: measure(perimeter, 'cm'),
-    traps: [measure(length * width, 'cm'), measure(length + width, 'cm'), measure(perimeter, 'cm²')],
+    // 6 × 3: the area is also 18, so a forgotten side stands in.
+    traps: [
+      measure(length * width, 'cm'),
+      measure(length + width, 'cm'),
+      measure(perimeter, 'cm²'),
+      measure(2 * length + width, 'cm'),
+    ],
     subject: `périmètre ${length} ${width}`,
   };
 }

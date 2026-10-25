@@ -22,8 +22,13 @@ const OUTLET = { x: WIDTH / 2, y: MACHINE.top + MACHINE.height };
 /** Centre of the yes bin (left) and of the no bin (right). */
 const BIN_X: Record<'yes' | 'no', number> = { yes: 8 + BIN_WIDTH / 2, no: WIDTH - 8 - BIN_WIDTH / 2 };
 const PARCEL = 48;
-/** A parcel is shown at the machine, then in its bin: two frames per parcel. */
-const FRAME_MS = 320;
+/**
+ * The parcels follow each other on the conveyor: at each step one parcel slides from the queue into the machine
+ * while the previous one drops into its bin. A machine with n parcels takes n + 1 steps.
+ */
+export const FACTORY_STEP_MS = 420;
+/** Where a parcel leaves the queue, above the machine. */
+const QUEUE_EXIT = { x: WIDTH / 2 - PARCEL / 2, y: -8 };
 
 type Side = 'yes' | 'no';
 
@@ -76,7 +81,7 @@ export function FactoryExerciseView({
     animateCorrection && status === 'revealed' ? exercise.rules : null,
   );
   const count = exercise.parcels.length;
-  const frames = count * 2;
+  const frames = count + 1;
   const playback = usePlayback(
     frames * exercise.rules.length,
     () => {
@@ -85,7 +90,7 @@ export function FactoryExerciseView({
       if (tested && isInteractive(status))
         onAnswer({ kind: 'factory', rules: tested, leftOnMatch: exercise.leftOnMatch });
     },
-    FRAME_MS,
+    FACTORY_STEP_MS,
     animateCorrection && status === 'revealed',
   );
   const revealed = status === 'revealed';
@@ -95,7 +100,6 @@ export function FactoryExerciseView({
   const last = exercise.rules.length - 1;
   const station = played ? Math.min(Math.floor(playback.index / frames), last) : selectedStation;
   const frame = played ? Math.min(playback.index - station * frames, frames) : -1;
-  const current = played ? Math.floor(frame / 2) : -1;
   const target = at(exercise.rules, station);
   const yesOnMatch = at(exercise.leftOnMatch, station);
   const shown = revealed ? exercise.rules : played && tested ? tested : rules;
@@ -105,13 +109,18 @@ export function FactoryExerciseView({
     rule === null
       ? []
       : exercise.parcels
-          .slice(0, Math.max(0, current))
+          .slice(0, Math.max(0, frame - 1))
           .filter((parcel) => sideOf(parcel, rule, yesOnMatch) === side)
           .map((parcel) => ({ parcel, right: sideOf(parcel, target, yesOnMatch) === side }));
-  const parcel = running ? exercise.parcels[current] : undefined;
-  const dropped = frame % 2 === 1;
+  // The parcel entering the machine, and the one dropping into its bin.
+  const entering = running ? exercise.parcels[frame] : undefined;
+  const parcel = running ? exercise.parcels[frame - 1] : undefined;
   const side = parcel && rule !== null ? sideOf(parcel, rule, yesOnMatch) : 'yes';
-  const lit = (way: Side) => parcel !== undefined && dropped && way === side;
+  const lit = (way: Side) => parcel !== undefined && way === side;
+  const inFlight = [
+    ...(parcel ? [{ index: frame - 1, item: parcel, dropping: true }] : []),
+    ...(entering ? [{ index: frame, item: entering, dropping: false }] : []),
+  ];
   const choose = (option: FactoryRule) => {
     setRules((previous) => previous.map((value, index) => (index === station ? option : value)));
     setTested(null);
@@ -145,7 +154,7 @@ export function FactoryExerciseView({
       <Scene color="#E2F0EB" height={268}>
         <View style={styles.board}>
           <View testID="factory-queue" style={styles.queue}>
-            {exercise.parcels.slice(played ? current + 1 : 0).map((item, index) => (
+            {exercise.parcels.slice(played ? frame + 1 : 0).map((item, index) => (
               <ParcelView key={index} parcel={item} size={30} />
             ))}
           </View>
@@ -179,22 +188,25 @@ export function FactoryExerciseView({
             models={models.filter((item) => sideOf(item, target, yesOnMatch) === 'no')}
             delivered={delivered('no')}
           />
-          {parcel ? (
-            <View pointerEvents="none" style={styles.sprite}>
-              <MovingSprite
-                key={current}
-                x={(dropped ? BIN_X[side] : OUTLET.x) - PARCEL / 2}
-                y={dropped ? BIN_TOP - PARCEL / 2 : OUTLET.y - 8}
-                duration={FRAME_MS * 0.8}
-              >
-                <ParcelView parcel={parcel} size={PARCEL} />
-              </MovingSprite>
-            </View>
-          ) : null}
+          {/* Keyed by parcel: the one in the machine keeps its sprite and glides on into its bin. */}
+          <View testID="factory-conveyor" pointerEvents="none" style={styles.sprite}>
+            {inFlight.map(({ index, item, dropping }) => (
+              <View key={`${station}-${index}`} style={styles.sprite}>
+                <MovingSprite
+                  from={QUEUE_EXIT}
+                  x={(dropping ? BIN_X[side] : OUTLET.x) - PARCEL / 2}
+                  y={dropping ? BIN_TOP - PARCEL / 2 : OUTLET.y - 8}
+                  duration={FACTORY_STEP_MS * 0.85}
+                >
+                  <ParcelView parcel={item} size={PARCEL} />
+                </MovingSprite>
+              </View>
+            ))}
+          </View>
         </View>
       </Scene>
       <Hint>
-        {parcel && dropped
+        {parcel
           ? side === sideOf(parcel, target, yesOnMatch)
             ? 'Bien rangé !'
             : 'Oups, pas dans la bonne caisse.'

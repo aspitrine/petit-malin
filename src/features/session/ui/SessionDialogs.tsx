@@ -7,30 +7,51 @@ import { ExerciseView } from '@/features/exercises/ui/ExerciseView';
 import type { RecordedSession } from '@/features/progress/application/ProgressService';
 import { isUnlocked, UNLOCK_STARS } from '@/features/progress/domain/progress';
 import { Button } from '@/shared/ui/Button';
+import { Confetti, PopIn } from '@/shared/ui/celebration';
+import { Reaction, type Mood } from '@/shared/ui/motion';
 import { StarRating } from '@/shared/ui/StarRating';
 import { colors, fonts, fontSize, radius, spacing } from '@/shared/ui/theme';
+import { PictureView } from '@/shared/visual/PictureView';
 
+import { STREAK_SHOWN } from '../domain/streak';
 import { FeedbackBanner } from './FeedbackBanner';
-import { summaryMessage } from './messages';
+import { streakMessage, summaryMessage } from './messages';
 
 export type FeedbackStatus = 'correct' | 'retry' | 'revealed';
+
+const MASCOT_MOODS: Record<FeedbackStatus, Mood> = { correct: 'happy', retry: 'sad', revealed: 'idle' };
+const MASCOT_SIZE = 96;
 
 export function RoundFeedbackContent({
   status,
   exercise,
   onContinue,
   onRetry,
+  streak = 0,
 }: {
   readonly status: FeedbackStatus;
   readonly exercise: Exercise;
   readonly onContinue: () => void;
   readonly onRetry: () => void;
+  /** Rounds won at the first attempt in a row, this one included. */
+  readonly streak?: number;
 }) {
   const [correction, setCorrection] = useState(false);
   const close = status === 'retry' ? onRetry : onContinue;
   return (
     <>
+      <View style={styles.mascot}>
+        <Reaction mood={MASCOT_MOODS[status]}>
+          <PictureView picture="robot" size={MASCOT_SIZE} />
+        </Reaction>
+        {status === 'correct' ? <Confetti /> : null}
+      </View>
       <FeedbackBanner status={status} />
+      {status === 'correct' && streak >= STREAK_SHOWN ? (
+        <PopIn delay={250}>
+          <Text style={styles.streak}>{streakMessage(streak)}</Text>
+        </PopIn>
+      ) : null}
       {status === 'revealed' ? (
         correction ? (
           <ExerciseView exercise={exercise} status="revealed" onAnswer={() => undefined} animateCorrection />
@@ -65,10 +86,13 @@ export function SessionSummaryContent({
   return (
     <>
       <View style={styles.summary}>
-        <View style={styles.trophy}>
-          <Trophy size={78} weight="duotone" color={colors.star} />
-        </View>
-        <StarRating stars={result.stars} size={48} />
+        <PopIn>
+          <View style={styles.trophy}>
+            <Trophy size={78} weight="duotone" color={colors.star} />
+          </View>
+        </PopIn>
+        {result.stars >= 2 ? <Confetti count={30} spread={190} /> : null}
+        <StarRating stars={result.stars} size={48} animated />
         <Text style={styles.summaryText}>{summaryMessage(result.stars)}</Text>
         {result.unlocked === null ? null : <Text style={styles.level}>Niveau {result.unlocked} débloqué !</Text>}
         {following !== null && !canGoOn ? (
@@ -90,6 +114,8 @@ export function SessionSummaryContent({
 }
 
 const styles = StyleSheet.create({
+  mascot: { alignItems: 'center', justifyContent: 'center' },
+  streak: { fontFamily: fonts.display, fontSize: fontSize.lead, color: colors.warning, textAlign: 'center' },
   summary: { alignItems: 'center', gap: spacing.md },
   trophy: {
     width: 110,

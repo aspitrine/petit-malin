@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridgeExercise, debugExercise, factoryExercise, trainExercise, treasureExercise } from '@/test/logicExercises';
 
 import { ExerciseView } from '../ExerciseView';
+import { FACTORY_STEP_MS } from '../logic/FactoryExerciseView';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -28,13 +29,13 @@ describe('animated corrections', () => {
         onAnswer={vi.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Case 1 vide' })).toBeTruthy();
+    expect(screen.getByLabelText('Case 1 vide')).toBeTruthy();
     tick(450);
-    expect(screen.getByRole('button', { name: 'Case 1 : Le' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Case 2 vide' })).toBeTruthy();
+    expect(screen.getByLabelText('Case 1 : Le')).toBeTruthy();
+    expect(screen.getByLabelText('Case 2 vide')).toBeTruthy();
     tick(450);
     tick(450);
-    expect(screen.getByRole('button', { name: 'Case 3 : dort.' })).toBeTruthy();
+    expect(screen.getByLabelText('Case 3 : dort.')).toBeTruthy();
   });
 
   it('colours a figure progressively while preserving its model and mirror', () => {
@@ -134,7 +135,7 @@ describe('animated corrections', () => {
       <ExerciseView key="factory" exercise={factoryExercise} status="revealed" animateCorrection onAnswer={answer} />,
     );
     expect(screen.getByRole('button', { name: 'Voir la solution' }).getAttribute('aria-disabled')).toBe('true');
-    for (let step = 0; step < 9; step++) tick(320);
+    for (let step = 0; step < 9; step++) tick(FACTORY_STEP_MS);
     expect(screen.getByTestId('factory-deliveries-yes').childElementCount).toBe(1);
     expect(screen.getByTestId('factory-deliveries-no').childElementCount).toBe(1);
     expect(answer).not.toHaveBeenCalled();

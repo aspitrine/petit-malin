@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowsClockwise, Question, SpeakerHigh } from 'phosphor-react-native';
+import { ArrowRight, ArrowsClockwise, Fire, Question, SpeakerHigh } from 'phosphor-react-native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
@@ -11,12 +11,14 @@ import { spoilerOf, spoils } from '@/features/exercises/domain/spoiler';
 import type { Difficulty } from '@/features/exercises/domain/types';
 import { ExerciseView } from '@/features/exercises/ui/ExerciseView';
 import { Button } from '@/shared/ui/Button';
+import { PopIn } from '@/shared/ui/celebration';
 import { IconButton } from '@/shared/ui/IconButton';
 import { ModalCard } from '@/shared/ui/ModalCard';
 import { Screen } from '@/shared/ui/Screen';
 import { ScreenHeader } from '@/shared/ui/ScreenHeader';
 import { colors, fonts, fontSize, radius, shadows, spacing } from '@/shared/ui/theme';
 
+import { STREAK_SHOWN, streakOf } from '../domain/streak';
 import { GameHelpContent } from './GameHelpContent';
 import { RoundProgress } from './RoundProgress';
 import { RoundFeedbackContent, SessionSummaryContent, type FeedbackStatus } from './SessionDialogs';
@@ -97,6 +99,7 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
   const closeHelp = () => setHelpFor(null);
   const closeDialog = helpOpen ? closeHelp : closeFeedback;
   const boardStatus = session.status === 'retry' ? 'retry' : 'answering';
+  const streak = streakOf(session.rounds);
 
   return (
     <Screen>
@@ -115,7 +118,17 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
           ) : null
         }
       />
-      <RoundProgress played={session.rounds.length} total={session.totalRounds} color={palette.strong} />
+      <View style={styles.progress}>
+        <RoundProgress played={session.rounds.length} total={session.totalRounds} color={palette.strong} />
+        {streak >= STREAK_SHOWN ? (
+          <PopIn key={streak}>
+            <View testID="streak" aria-label={`Série de ${streak}`} style={styles.streak}>
+              <Fire size={22} weight="fill" color={colors.warning} />
+              <Text style={styles.streakText}>{streak}</Text>
+            </View>
+          </PopIn>
+        ) : null}
+      </View>
       <View style={[styles.instruction, { borderLeftColor: palette.strong }]}>
         <Text style={styles.instructionText}>{session.exercise.instruction}</Text>
         <IconButton
@@ -141,6 +154,7 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
             exercise={session.exercise}
             onContinue={next}
             onRetry={() => setDismissedFeedback(feedbackKey)}
+            streak={streak}
           />
         ) : null}
         {phase === 'finished' && result ? (
@@ -165,6 +179,17 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
 }
 
 const styles = StyleSheet.create({
+  progress: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  streak: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.warningSoft,
+  },
+  streakText: { fontFamily: fonts.display, fontSize: fontSize.body, color: colors.warning },
   message: { fontFamily: fonts.body, fontSize: fontSize.lead, textAlign: 'center', color: colors.ink },
   instruction: {
     flexDirection: 'row',

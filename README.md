@@ -145,8 +145,8 @@ les règles complètes sont dans [AGENTS.md](AGENTS.md).
 
 - Aucun emoji : formes vectorielles (react-native-svg), icônes Phosphor duotone, polices Fredoka (titres) et Andika (lecture).
 - Codes Montessori : formes géométriques bleues, voyelles rouges et consonnes bleues, plateau de lettres en bois.
-- Illustrations : sprites 3D « jouets en bois peint », modélisés en Python et rendus par Blender (Cycles),
-  fond transparent, même lumière et même cadrage pour tout le jeu. Voir [Illustrations](#illustrations).
+- Illustrations : dessins vectoriels animés en code (react-native-svg), trait encre, aplats et ombres plates.
+  Le parking et les jeux de logique gardent leurs sprites Blender. Voir [Illustrations](#illustrations).
 
 ## Architecture
 
@@ -200,6 +200,15 @@ via un alias `react-native` → `react-native-web` dans jsdom (voir `vitest.conf
 
 ## Illustrations
 
+Les images de `PICTURES` sont dessinées en code dans `src/shared/visual/vector/` (toile 100×100) :
+chaque image est une liste de calques, chaque calque peut avoir un mouvement en boucle
+(`swing`, `blink`, `spin`, `pulse`, `hop`, `flap`) qui s'arrête si « réduire les animations » est actif.
+`kit.tsx` fournit les briques communes (`Shape`, `Shaded`, `Line`, `eyes`, `ground`…) ; la même fonction
+de dessin produit l'ombre chinoise des jeux de silhouettes. Ajouter une image : l'ajouter à `PICTURES`,
+la dessiner dans la famille voisine, l'enregistrer dans `vector/index.ts` (le test échoue sinon).
+La page `/gallery` compare dessin, ombre et ancien rendu Blender.
+
+Les sprites Blender restent utilisés en secours et pour le parking et les jeux de logique.
 Pipeline reproductible dans `tools/illustrations` (Blender ≥ 5, `brew install --cask blender`) :
 
 - `toybox.py` : palette, matériau, éclairage, caméra orthographique 3/4 auto-cadrée, primitives (`Blob`, `tube`, `extrude`…).

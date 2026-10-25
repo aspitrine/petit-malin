@@ -73,16 +73,19 @@ export function MovingSprite({
   y = 0,
   scale = 1,
   duration = 280,
+  from,
   children,
 }: {
   readonly x?: number;
   readonly y?: number;
   readonly scale?: number;
   readonly duration?: number;
+  /** Where the sprite appears before travelling to (x, y); by default it appears in place. */
+  readonly from?: { readonly x: number; readonly y: number };
   readonly children: ReactNode;
 }) {
   const reduced = useReducedMotion();
-  const position = useState(() => new Animated.ValueXY({ x, y }))[0];
+  const position = useState(() => new Animated.ValueXY(from ?? { x, y }))[0];
   const size = useState(() => new Animated.Value(scale))[0];
   useEffect(() => {
     if (reduced) {

@@ -37,25 +37,25 @@ import { copySize, VisualView } from './VisualView';
 
 describe('PictureView', () => {
   it('renders a rendered illustration when available', () => {
-    render(<PictureView picture="cat" size={80} illustrations={{ cat: { uri: 'cat.png' } }} />);
+    render(<PictureView picture="cat" size={80} illustrations={{ cat: { uri: 'cat.png' } }} vectors={{}} />);
     expect(screen.getByTestId('picture-cat').tagName).not.toBe('svg');
     expect(screen.getByTestId('picture-cat').querySelector('svg')).toBeNull();
   });
 
   it('falls back to a vector icon otherwise', () => {
-    render(<PictureView picture="cat" size={80} illustrations={{}} />);
+    render(<PictureView picture="cat" size={80} illustrations={{}} vectors={{}} />);
     expect(screen.getByTestId('picture-cat').querySelector('svg')).toBeTruthy();
   });
 
   it('uses a generic icon for pictures without a close match', () => {
     const withoutIcon = defined(PICTURES.find((id) => !FALLBACK_ICONS[id]));
-    render(<PictureView picture={withoutIcon} size={80} illustrations={{}} />);
+    render(<PictureView picture={withoutIcon} size={80} illustrations={{}} vectors={{}} />);
     expect(screen.getByTestId(`picture-${withoutIcon}`).querySelector('svg')).toBeTruthy();
   });
 
   it('paints a shadow, illustrated or not', () => {
-    render(<PictureView picture="cat" size={80} silhouette illustrations={{ cat: { uri: 'cat.png' } }} />);
-    render(<PictureView picture="dog" size={80} silhouette illustrations={{}} />);
+    render(<PictureView picture="cat" size={80} silhouette illustrations={{ cat: { uri: 'cat.png' } }} vectors={{}} />);
+    render(<PictureView picture="dog" size={80} silhouette illustrations={{}} vectors={{}} />);
     expect(screen.getByTestId('silhouette-cat')).toBeTruthy();
     expect(screen.getByTestId('silhouette-dog').querySelector('svg')).toBeTruthy();
   });

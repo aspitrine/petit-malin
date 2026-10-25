@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { drag, hostOf, layOut } from '@/test/drag';
+
 import type { PathExercise } from '../domain/types';
 import { facingAlong, PathExerciseView, STEP_MS } from './PathExerciseView';
 
@@ -40,7 +42,7 @@ describe('PathExerciseView', () => {
     expect(cell(2, 0, 'target')).toBeTruthy();
     expect(cell(1, 0, 'rock')).toBeTruthy();
     expect(cell(1, 1, 'empty')).toBeTruthy();
-    expect(screen.getByText('Ajoute des flèches')).toBeTruthy();
+    expect(screen.getByText('Glisse des flèches ici')).toBeTruthy();
   });
 
   it('builds a program, erases a step and launches the robot', () => {
@@ -64,6 +66,27 @@ describe('PathExerciseView', () => {
     expect(onAnswer).toHaveBeenCalledTimes(1);
     walkSteps(4);
     expect(onAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it('drags arrows into the program, and arrows out of it', () => {
+    render(<PathExerciseView exercise={exercise} status="answering" onAnswer={vi.fn()} />);
+    layOut(screen.getByTestId('robot-program'), 0, 0, 200);
+    layOut(hostOf('arrow-right'), 300, 300, 60);
+    drag('arrow-right', -250, -250);
+    drag('arrow-right', -250, -250);
+    drag('arrow-right', 300, 0);
+    expect(screen.getByLabelText('Programme : 2 sur 4 flèches')).toBeTruthy();
+
+    layOut(hostOf('program-0'), 10, 10, 30);
+    drag('program-0', 0, 20);
+    expect(screen.getByLabelText('Programme : 2 sur 4 flèches')).toBeTruthy();
+    drag('program-0', 0, 400);
+    expect(screen.getByLabelText('Programme : 1 sur 4 flèches')).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la flèche 1 : Droite' }));
+    expect(screen.getByLabelText('Programme : 0 sur 4 flèches')).toBeTruthy();
   });
 
   it('disables arrows once the program is full', () => {

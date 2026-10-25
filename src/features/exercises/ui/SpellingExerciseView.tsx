@@ -1,17 +1,19 @@
 import { CheckCircle, Ear } from 'phosphor-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { categoryPalette } from '@/features/catalog/ui/categoryPalette';
 import { at } from '@/shared/lib/collections';
 import { Button } from '@/shared/ui/Button';
+import { Reaction } from '@/shared/ui/motion';
 import { colors, fonts, radius, shadows, spacing } from '@/shared/ui/theme';
 import { PictureView } from '@/shared/visual/PictureView';
 
 import type { SpellingExercise } from '../domain/types';
+import { DraggableItem } from './DraggableItem';
 import { isVowel } from './letters';
 import { isInteractive, type ExerciseViewProps } from './types';
 import { useCorrectionProgress } from './useCorrectionProgress';
+import { useTileSlots } from './useTileSlots';
 
 const TILE = 58;
 
@@ -25,22 +27,12 @@ export function SpellingExerciseView({
   onAnswer,
   animateCorrection = false,
 }: ExerciseViewProps<SpellingExercise>) {
-  /** Indexes of the tiles placed in the slots, in order (tiles may share the same letter). */
-  const [picked, setPicked] = useState<number[]>([]);
-  const interactive = isInteractive(status);
   const length = exercise.word.length;
+  const { slots, hovered, zones, handlers } = useTileSlots(length);
+  const interactive = isInteractive(status);
   const revealedCount = useCorrectionProgress(length, animateCorrection && status === 'revealed');
-
-  const placed = picked.map((index) => at(exercise.tiles, index));
-  const slots =
-    status === 'revealed'
-      ? Array.from({ length }, (_, index) => (index < revealedCount ? exercise.word.charAt(index) : ''))
-      : Array.from({ length }, (_, index) => placed[index] ?? '');
-
-  const place = (tileIndex: number) => {
-    if (picked.length < length) setPicked((current) => [...current, tileIndex]);
-  };
-  const remove = (slotIndex: number) => setPicked((current) => current.filter((_, index) => index !== slotIndex));
+  const letterOf = (tile: number | null): string => (tile === null ? '' : at(exercise.tiles, tile));
+  const complete = slots.every((tile) => tile !== null);
 
   return (
     <View style={styles.container}>
@@ -55,36 +47,63 @@ export function SpellingExerciseView({
       </View>
 
       <View style={styles.row}>
-        {slots.map((letter, index) => (
-          <Pressable
-            key={index}
-            role="button"
-            aria-label={letter ? `Case ${index + 1} : ${letter}` : `Case ${index + 1} vide`}
-            disabled={!interactive || !letter}
-            onPress={() => remove(index)}
-            style={[styles.slot, letter !== '' && styles.slotFilled, status === 'correct' && styles.slotCorrect]}
-          >
-            {letter ? <Letter letter={letter} /> : null}
-          </Pressable>
-        ))}
+        {slots.map((tile, index) => {
+          const solution = index < revealedCount ? exercise.word.charAt(index) : '';
+          const letter = status === 'revealed' ? solution : letterOf(tile);
+          return (
+            <View
+              key={index}
+              ref={zones.register(index)}
+              collapsable={false}
+              testID={`slot-zone-${index}`}
+              aria-label={letter ? undefined : `Case ${index + 1} vide`}
+              style={[
+                styles.slot,
+                letter !== '' && styles.slotFilled,
+                hovered === index && styles.slotHovered,
+                status === 'correct' && styles.slotCorrect,
+              ]}
+            >
+              {status === 'revealed' ? (
+                letter ? (
+                  <View aria-label={`Case ${index + 1} : ${letter}`}>
+                    <Letter letter={letter} />
+                  </View>
+                ) : null
+              ) : tile === null ? null : (
+                <DraggableItem
+                  label={`Case ${index + 1} : ${letter}`}
+                  testID={`slot-${index}`}
+                  disabled={!interactive}
+                  selected={false}
+                  {...handlers(tile)}
+                >
+                  <Reaction mood={status === 'correct' ? 'happy' : 'idle'}>
+                    <Letter letter={letter} />
+                  </Reaction>
+                </DraggableItem>
+              )}
+            </View>
+          );
+        })}
       </View>
 
       {!(animateCorrection && status === 'revealed') ? (
         <>
           <View style={styles.tray}>
             {exercise.tiles.map((letter, index) => {
-              const used = picked.includes(index);
+              const used = slots.includes(index);
               return (
-                <Pressable
+                <DraggableItem
                   key={index}
-                  role="button"
-                  aria-label={`Lettre ${letter}`}
+                  label={`Lettre ${letter}`}
+                  testID={`tile-${index}`}
                   disabled={!interactive || used}
-                  onPress={() => place(index)}
-                  style={({ pressed }) => [styles.tile, used && styles.used, pressed && styles.pressed]}
+                  selected={false}
+                  {...handlers(index)}
                 >
-                  {used ? null : <Letter letter={letter} />}
-                </Pressable>
+                  <View style={[styles.tile, used && styles.used]}>{used ? null : <Letter letter={letter} />}</View>
+                </DraggableItem>
               );
             })}
           </View>
@@ -93,9 +112,9 @@ export function SpellingExerciseView({
             label="Valider"
             icon={CheckCircle}
             variant="success"
-            disabled={!interactive || picked.length !== length}
+            disabled={!interactive || !complete}
             onPress={() => {
-              onAnswer({ kind: 'spelling', letters: placed });
+              onAnswer({ kind: 'spelling', letters: slots.map(letterOf) });
             }}
           />
         </>
@@ -132,6 +151,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   slotFilled: { borderStyle: 'solid', borderColor: colors.inkSoft, backgroundColor: colors.surface },
+  slotHovered: { borderColor: colors.primary, backgroundColor: colors.surface, transform: [{ scale: 1.08 }] },
   slotCorrect: { borderColor: colors.success, backgroundColor: colors.successSoft },
   tray: {
     flexDirection: 'row',
@@ -155,6 +175,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   used: { backgroundColor: 'rgba(255,255,255,0.35)', boxShadow: 'none' },
-  pressed: { transform: [{ scale: 0.92 }] },
   letter: { fontFamily: fonts.reading, fontSize: 32 },
 });

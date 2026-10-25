@@ -24,18 +24,18 @@ describe('DemonstrationView', () => {
     render(<DemonstrationView exercise={spelling} />);
     const example = within(screen.getByTestId('exercise-example'));
     expect(example.getByTestId('picture-cat')).toBeTruthy();
-    expect(example.getByRole('button', { name: 'Case 1 vide' })).toBeTruthy();
+    expect(example.getByLabelText('Case 1 vide')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Voir la correction animée' }));
-    expect(example.getByRole('button', { name: 'Case 1 vide' })).toBeTruthy();
+    expect(example.getByLabelText('Case 1 vide')).toBeTruthy();
     tick();
-    expect(example.getByRole('button', { name: 'Case 1 : c' })).toBeTruthy();
-    expect(example.getByRole('button', { name: 'Case 2 vide' })).toBeTruthy();
+    expect(example.getByLabelText('Case 1 : c')).toBeTruthy();
+    expect(example.getByLabelText('Case 2 vide')).toBeTruthy();
     tick();
     tick();
     tick();
-    expect(example.getByRole('button', { name: 'Case 4 : t' })).toBeTruthy();
+    expect(example.getByLabelText('Case 4 : t')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Rejouer la correction' }));
-    expect(example.getByRole('button', { name: 'Case 1 vide' })).toBeTruthy();
+    expect(example.getByLabelText('Case 1 vide')).toBeTruthy();
   });
 
   it('stops the correction when the help is closed', () => {

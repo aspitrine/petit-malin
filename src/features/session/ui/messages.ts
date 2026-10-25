@@ -13,3 +13,6 @@ export function summaryMessage(stars: Stars): string {
   if (stars === 2) return 'Très bien joué !';
   return "Bravo d'avoir terminé ! On continue à s'entraîner ?";
 }
+
+/** Cheers the child on a run of rounds won at the first attempt. */
+export const streakMessage = (streak: number): string => `${streak} bonnes réponses d’affilée !`;

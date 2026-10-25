@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { GameCatalog } from '@/features/catalog/application/GameCatalog';
-import type { Answer } from '@/features/exercises/domain/types';
-import { createSeededRandom } from '@/shared/lib/random';
+import type { Answer, Difficulty } from '@/features/exercises/domain/types';
+import { createSeededRandom, type RandomSource } from '@/shared/lib/random';
 import { defined } from '@/shared/test/assert';
 import { choiceExercise, createTestGame } from '@/test/testUtils';
 
@@ -184,5 +184,18 @@ describe('subjectOf', () => {
     expect(subjectOf(choiceExercise({ subject: 'chat' }))).toBe('chat');
     expect(subjectOf(choiceExercise())).toBe(subjectOf(choiceExercise()));
     expect(subjectOf(choiceExercise())).not.toBe(subjectOf(choiceExercise({ correctOptionId: 'b' })));
+  });
+});
+
+describe('fixedOpening', () => {
+  it('finds the opening every question shares, once per game and level', () => {
+    const generate = vi.fn((_level: Difficulty, random: RandomSource) =>
+      choiceExercise({ instruction: `Complète. ${random.next() < 0.5 ? 'Petit' : 'Grand'}.` }),
+    );
+    const service = createService({}, createTestGame({ generator: { generate } }));
+    expect(service.fixedOpening('test-game', 1)).toEqual(['Complète.']);
+    const calls = generate.mock.calls.length;
+    expect(service.fixedOpening('test-game', 1)).toEqual(['Complète.']);
+    expect(generate.mock.calls).toHaveLength(calls);
   });
 });

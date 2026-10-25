@@ -58,6 +58,12 @@ describe('StarRating', () => {
     expect(screen.getAllByTestId('star-empty')).toHaveLength(1);
   });
 
+  it('hands the earned stars out one after the other', () => {
+    render(<StarRating stars={2} animated />);
+    expect(screen.getAllByTestId('star-earned')).toHaveLength(2);
+    expect(screen.getAllByTestId('star-empty')).toHaveLength(1);
+  });
+
   it('uses singular for one star', () => {
     render(<StarRating stars={1} />);
     expect(screen.getByLabelText('1 étoile sur 3')).toBeTruthy();

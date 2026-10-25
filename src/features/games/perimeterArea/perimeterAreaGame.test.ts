@@ -44,6 +44,15 @@ describe('figures', () => {
 });
 
 describe('perimeterAreaGenerator', () => {
+  it.each<Difficulty>([1, 2, 3, 4, 5])('always finds enough wrong answers at level %i', (level) => {
+    // 6 × 3 has the same area and perimeter: one trap is the answer itself.
+    const random = createSeededRandom(1);
+    for (let draw = 0; draw < 300; draw++) {
+      const exercise = perimeterAreaGenerator.generate(level, random);
+      expect(new Set(exercise.options.map((option) => option.id)).size).toBe(exercise.options.length);
+    }
+  });
+
   it('counts the squares at level 1 and the sides at level 2', () => {
     for (const seed of SEEDS) {
       expect(valueOf(generate(1, seed).correctOptionId)).toBe(cellsOf(1, seed).length);

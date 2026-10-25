@@ -110,6 +110,7 @@ Preferred patterns:
 
 ### Illustrations
 
-Pictures are Blender renders produced by `tools/illustrations` (see README). Never hand-edit `manifest.ts` or the PNGs:
+`PICTURES` are drawn in code as animated SVG in `src/shared/visual/vector/` (one file per family, registered in `index.ts`; a test requires every id). Reuse `kit.tsx` and colour everything through the `Paint` function so silhouettes work.
+Parking and logic sprites are Blender renders produced by `tools/illustrations` (see README). Never hand-edit `manifest.ts` or the PNGs:
 change the model in `tools/illustrations/models/`, then `npm run illustrations:render -- --only <id>` and `npm run illustrations:manifest`.
 No emojis anywhere in the UI.

@@ -1,14 +1,16 @@
-import { Check, Eye } from 'phosphor-react-native';
+import { Check, Eye, HandGrabbing } from 'phosphor-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/shared/ui/Button';
+import { PopIn } from '@/shared/ui/celebration';
 import { Bobbing, Reaction, type Mood } from '@/shared/ui/motion';
 import { colors, fonts, fontSize, radius, shadows, spacing } from '@/shared/ui/theme';
 import type { Visual } from '@/shared/visual/visual';
 import { VisualView } from '@/shared/visual/VisualView';
 
 import type { ChoiceExercise, ChoiceOption } from '../domain/types';
+import { DraggableItem, useDropZones, type Point } from './DraggableItem';
 import { usePlayback } from './logic/usePlayback';
 import { isInteractive, showsSolution, type ExerciseViewProps } from './types';
 
@@ -16,6 +18,8 @@ type OptionState = 'idle' | 'right' | 'wrong';
 
 const MOODS: Record<OptionState, Mood> = { idle: 'idle', right: 'happy', wrong: 'sad' };
 
+/** The answers arrive one after the other. */
+const OPTION_STAGGER_MS = 70;
 const OPTION_SIZE = 96;
 /** Words and verb forms: smaller, so five answers still fit on a phone screen. */
 const WORD_OPTION_SIZE = 56;
@@ -73,6 +77,9 @@ export function ChoiceExerciseView({
 }: ExerciseViewProps<ChoiceExercise>) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  /** The answer is dragged onto the question (its prompt card); a tap still answers. */
+  const zones = useDropZones<'target'>();
+  const [aiming, setAiming] = useState(false);
   /** Each "Regarder encore" shows the prompt again for `flashMs`. */
   const [looks, setLooks] = useState(0);
   const [hiddenLook, setHiddenLook] = useState<number | null>(null);
@@ -117,15 +124,30 @@ export function ChoiceExerciseView({
       playback.start();
     } else onAnswer({ kind: 'choice', optionId: option.id });
   };
+  const dragHandlers = (option: ChoiceOption) => ({
+    onStart: zones.measureAll,
+    onMove: (point: Point) => setAiming(zones.zoneAt(point) !== null),
+    onDrop: (point: Point) => {
+      setAiming(false);
+      if (zones.zoneAt(point) !== null) choose(option);
+    },
+    onTap: () => choose(option),
+  });
+  const target = [styles.prompt, aiming && styles.aiming];
 
   return (
     <View style={styles.container}>
       {flashed ? (
-        <View testID="choice-prompt-hidden" style={[styles.prompt, styles.flashed]}>
+        <View
+          testID="choice-prompt-hidden"
+          ref={zones.register('target')}
+          collapsable={false}
+          style={[target, styles.flashed]}
+        >
           <Button label="Regarder encore" icon={Eye} variant="neutral" onPress={() => setLooks(looks + 1)} />
         </View>
       ) : prompt.length > 0 ? (
-        <View testID="choice-prompt" style={styles.prompt}>
+        <View testID="choice-prompt" ref={zones.register('target')} collapsable={false} style={target}>
           {prompt.map((visual, index) =>
             LIVELY[visual.kind] ? (
               <Bobbing key={index} phase={index * 0.17}>
@@ -135,6 +157,15 @@ export function ChoiceExerciseView({
               <VisualView key={index} visual={visual} size={promptSize} />
             ),
           )}
+        </View>
+      ) : !correcting ? (
+        <View
+          testID="choice-target"
+          ref={zones.register('target')}
+          collapsable={false}
+          style={[target, styles.emptyTarget]}
+        >
+          <HandGrabbing size={40} weight="duotone" color={aiming ? colors.primary : colors.muted} />
         </View>
       ) : null}
       {demonstration ? (
@@ -146,38 +177,42 @@ export function ChoiceExerciseView({
         <Text style={styles.caption}>{frame?.sentence ?? exercise.caption}</Text>
       )}
       <View style={[styles.options, phrases && styles.phrases]}>
-        {options.map((option) => {
+        {options.map((option, index) => {
           const state = stateOf(option);
           return (
-            <Pressable
+            <DraggableItem
               key={option.id}
-              role="button"
-              aria-label={option.accessibilityLabel}
-              aria-disabled={!interactive}
-              disabled={!interactive}
+              label={option.accessibilityLabel}
               testID={`option-${option.id}-${state}`}
-              onPress={() => choose(option)}
-              style={({ pressed }) => [
-                styles.option,
-                phrases ? styles.phrase : { minWidth: optionSize + spacing.lg, minHeight: optionSize + spacing.lg },
-                state === 'right' && styles.right,
-                state === 'wrong' && styles.wrong,
-                pressed && styles.pressed,
-              ]}
+              disabled={!interactive}
+              selected={false}
+              style={phrases && styles.phraseFrame}
+              {...dragHandlers(option)}
             >
-              <Reaction mood={MOODS[state]}>
-                {phrases ? (
-                  <Text style={styles.phraseText}>{textOf(option)}</Text>
-                ) : (
-                  <VisualView visual={option.display} size={optionSize} />
-                )}
-              </Reaction>
-              {state === 'right' ? (
-                <View style={styles.badge}>
-                  <Check size={18} weight="bold" color={colors.surface} />
+              <PopIn delay={index * OPTION_STAGGER_MS}>
+                <View
+                  style={[
+                    styles.option,
+                    phrases ? styles.phrase : { minWidth: optionSize + spacing.lg, minHeight: optionSize + spacing.lg },
+                    state === 'right' && styles.right,
+                    state === 'wrong' && styles.wrong,
+                  ]}
+                >
+                  <Reaction mood={MOODS[state]}>
+                    {phrases ? (
+                      <Text style={styles.phraseText}>{textOf(option)}</Text>
+                    ) : (
+                      <VisualView visual={option.display} size={optionSize} />
+                    )}
+                  </Reaction>
+                  {state === 'right' ? (
+                    <View style={styles.badge}>
+                      <Check size={18} weight="bold" color={colors.surface} />
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
-            </Pressable>
+              </PopIn>
+            </DraggableItem>
           );
         })}
       </View>
@@ -204,6 +239,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.lg,
+    borderWidth: 3,
+    borderColor: 'transparent',
     backgroundColor: colors.surface,
     boxShadow: shadows.soft,
     alignSelf: 'stretch',
@@ -212,6 +249,7 @@ const styles = StyleSheet.create({
   caption: { fontFamily: fonts.reading, fontSize: fontSize.title, color: colors.ink, textAlign: 'center' },
   options: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
   phrases: { flexDirection: 'column', flexWrap: 'nowrap', alignSelf: 'stretch', alignItems: 'stretch' },
+  phraseFrame: { alignSelf: 'stretch' },
   phrase: { alignSelf: 'stretch', minHeight: 64, paddingVertical: spacing.sm },
   phraseText: { fontFamily: fonts.reading, fontSize: fontSize.title, color: colors.ink, textAlign: 'center' },
   option: {
@@ -224,7 +262,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: { transform: [{ scale: 0.95 }] },
+  aiming: { borderColor: colors.primary, backgroundColor: colors.surfaceSunken, transform: [{ scale: 1.03 }] },
+  emptyTarget: { minHeight: 72, borderStyle: 'dashed' },
   right: { borderColor: colors.success, backgroundColor: colors.successSoft },
   wrong: { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
   badge: {

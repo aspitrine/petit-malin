@@ -2,7 +2,9 @@ import type { GameCatalog } from '@/features/catalog/application/GameCatalog';
 import { evaluateAnswer } from '@/features/exercises/domain/evaluate';
 import type { Answer, Difficulty, Exercise } from '@/features/exercises/domain/types';
 import type { RoundResult, SessionSummary } from '@/features/progress/domain/progress';
-import type { RandomSource } from '@/shared/lib/random';
+import { createSeededRandom, type RandomSource } from '@/shared/lib/random';
+
+import { sharedOpening, spokenInstruction } from '../domain/speech';
 
 /**
  * - answering: waiting for the child's first answer
@@ -39,6 +41,10 @@ export const DEFAULT_SESSION_OPTIONS: SessionOptions = { roundsPerSession: 5, ma
 /** Attempts to find an exercise whose subject was not asked yet in the session. */
 export const MAX_REGENERATIONS = 30;
 
+/** Questions drawn to find the opening a game repeats on every question; their own seed leaves the session's draws alone. */
+const OPENING_SAMPLES = 12;
+const OPENING_SEED = 1;
+
 /** Nursery games (PS, MS): short sessions, and the child keeps trying instead of being shown the answer. */
 export const NURSERY_MAX_AGE = 4;
 export const NURSERY_ROUNDS = 3;
@@ -53,6 +59,7 @@ export class InvalidSessionTransitionError extends Error {
 /** Pure state machine: every method returns a new state, nothing is mutated. */
 export class GameSessionService {
   private readonly options: SessionOptions;
+  private readonly openings = new Map<string, readonly string[]>();
 
   constructor(
     private readonly catalog: GameCatalog,
@@ -119,6 +126,23 @@ export class GameSessionService {
       attempts: 0,
       asked: [...state.asked, subjectOf(exercise)],
     };
+  }
+
+  /**
+   * The sentences every question of the game opens with at this level ("Range les objets."): read once per session.
+   * A sentence that only happens to repeat (the same piece of clothing twice) is not part of it.
+   */
+  fixedOpening(gameId: string, difficulty: Difficulty): readonly string[] {
+    const key = `${gameId}:${difficulty}`;
+    const cached = this.openings.get(key);
+    if (cached !== undefined) return cached;
+    const { generator } = this.catalog.getGame(gameId);
+    const random = createSeededRandom(OPENING_SEED);
+    const opening = sharedOpening(
+      Array.from({ length: OPENING_SAMPLES }, () => spokenInstruction(generator.generate(difficulty, random))),
+    );
+    this.openings.set(key, opening);
+    return opening;
   }
 
   /** Every round has been played: the result is final even before the child moves on to the summary. */

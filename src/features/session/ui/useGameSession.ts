@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useDependencies } from '@/core/DependenciesContext';
-import type { Answer, Difficulty, Exercise } from '@/features/exercises/domain/types';
+import type { Answer, Difficulty } from '@/features/exercises/domain/types';
 import type { RecordedSession } from '@/features/progress/application/ProgressService';
 
 import type { SessionState } from '../application/GameSessionService';
+import { newSpeech, sharedOpening, spokenInstruction } from '../domain/speech';
 import { FEEDBACK_MESSAGES, summaryMessage } from './messages';
 
 export type GameSessionPhase = 'playing' | 'saving' | 'finished' | 'error';
@@ -25,25 +26,6 @@ function phaseOf(session: SessionState, result: RecordedSession | null, failed: 
   return result ? 'finished' : 'saving';
 }
 
-export function spokenInstruction(exercise: Exercise): string {
-  return exercise.speech ?? exercise.instruction;
-}
-
-const sentences = (text: string) => text.split(/(?<=[.!?])\s+/);
-
-/**
- * What is worth reading when moving from one question to the next: the sentences they open with alike are dropped,
- * so an instruction repeated on every question is read only once. Empty when nothing changed.
- */
-export function newSpeech(previous: string | null, next: string): string {
-  if (previous === null) return next;
-  const before = sentences(previous);
-  const after = sentences(next);
-  let shared = 0;
-  while (shared < after.length && before[shared] === after[shared]) shared++;
-  return after.slice(shared).join(' ');
-}
-
 export function useGameSession(gameId: string, level: Difficulty): GameSessionController {
   const { sessions, progress, speech } = useDependencies();
   // Lazy initial state: the first exercise is generated once, on mount.
@@ -61,15 +43,19 @@ export function useGameSession(gameId: string, level: Difficulty): GameSessionCo
     };
   }, [speech]);
 
-  // Read each new instruction aloud, leaving out what the previous question already said.
+  // Read each new instruction aloud; the opening that every question of the game repeats is read only once.
   const { exercise } = session;
   const lastSpoken = useRef<string | null>(null);
   useEffect(() => {
     const text = spokenInstruction(exercise);
-    const fresh = newSpeech(lastSpoken.current, text);
+    const previous = lastSpoken.current;
     lastSpoken.current = text;
+    // Sampling the game is only worth it when this question opens like the previous one.
+    const fixed =
+      previous !== null && sharedOpening([previous, text]).length > 0 ? sessions.fixedOpening(gameId, level) : [];
+    const fresh = newSpeech(text, fixed, previous === null);
     if (fresh !== '') speech.speak(fresh);
-  }, [exercise, speech]);
+  }, [exercise, speech, sessions, gameId, level]);
 
   // Save progress once, as soon as the last round is played: leaving before the summary must not lose it.
   // The save outlives later state changes ("Continuer"): only unmounting discards its result.

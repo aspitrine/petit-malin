@@ -7,7 +7,8 @@ import type { Difficulty } from '@/features/exercises/domain/types';
 import { InMemoryProgressRepository } from '@/features/progress/infrastructure/InMemoryProgressRepository';
 import { choiceExercise, createTestDependencies, createTestGame } from '@/test/testUtils';
 
-import { newSpeech, spokenInstruction, useGameSession } from './useGameSession';
+import { spokenInstruction } from '../domain/speech';
+import { useGameSession } from './useGameSession';
 
 function setup(options: Parameters<typeof createTestDependencies>[0] = {}, level: Difficulty = 1) {
   const test = createTestDependencies(options);
@@ -16,6 +17,48 @@ function setup(options: Parameters<typeof createTestDependencies>[0] = {}, level
   );
   return { ...test, hook: renderHook(() => useGameSession('test-game', level), { wrapper }) };
 }
+
+/** A game whose questions come from `instructionOf(call)`, each about a new subject. */
+function gameAsking(instructionOf: (call: number) => string) {
+  let call = 0;
+  return createTestGame({
+    generator: {
+      generate: () => {
+        call += 1;
+        return choiceExercise({ instruction: instructionOf(call), subject: `question ${call}` });
+      },
+    },
+  });
+}
+
+function playRound(hook: ReturnType<typeof setup>['hook']) {
+  act(() => hook.result.current.answer({ kind: 'choice', optionId: 'a' }));
+  act(() => hook.result.current.next());
+}
+
+describe('reading the instructions', () => {
+  it('reads once an instruction that every question of the game repeats', () => {
+    const { hook, speech } = setup({ games: [gameAsking(() => 'Range les objets.')] });
+    playRound(hook);
+    expect(speech.speak.mock.calls.filter(([text]) => text === 'Range les objets.')).toHaveLength(1);
+  });
+
+  it('reads again a question that only happens to repeat the previous one', () => {
+    // The session draws the same question twice; the game itself asks for other clothes too.
+    const game = gameAsking((call) => (call <= 2 || call % 2 === 0 ? 'Mets le bonnet.' : 'Mets les bottes.'));
+    const { hook, speech } = setup({ games: [game] });
+    playRound(hook);
+    expect(speech.speak.mock.calls.filter(([text]) => text === 'Mets le bonnet.')).toHaveLength(2);
+  });
+
+  it('reads only what follows the opening the whole game shares', () => {
+    const game = gameAsking((call) => `Complète la conversion. ${call} m en cm.`);
+    const { hook, speech } = setup({ games: [game] });
+    playRound(hook);
+    expect(speech.speak).toHaveBeenCalledWith('Complète la conversion. 1 m en cm.');
+    expect(speech.speak).toHaveBeenCalledWith('2 m en cm.');
+  });
+});
 
 describe('useGameSession', () => {
   it('starts playing right away at the chosen level and reads the instruction', () => {
@@ -115,35 +158,5 @@ describe('useGameSession', () => {
     hook.unmount();
     await act(async () => reject(new Error('late')));
     expect(hook.result.current.phase).toBe('saving');
-  });
-});
-
-describe('spokenInstruction', () => {
-  it('reads the instruction by default', () => {
-    expect(spokenInstruction(choiceExercise({ instruction: 'Lis-moi' }))).toBe('Lis-moi');
-  });
-
-  it('prefers the dedicated speech text', () => {
-    expect(spokenInstruction(choiceExercise({ instruction: 'Écoute', speech: 'Écris chat' }))).toBe('Écris chat');
-  });
-});
-
-describe('newSpeech', () => {
-  it('reads the whole text for the first question', () => {
-    expect(newSpeech(null, 'Compte les pommes.')).toBe('Compte les pommes.');
-  });
-
-  it('stays silent when the instruction did not change', () => {
-    expect(newSpeech('Compte les pommes.', 'Compte les pommes.')).toBe('');
-  });
-
-  it('reads only the sentences that changed', () => {
-    expect(newSpeech('Complète la conversion. 3 m en cm.', 'Complète la conversion. 2 km en m.')).toBe('2 km en m.');
-  });
-
-  it('reads everything when the opening differs', () => {
-    expect(newSpeech('Écris le mot : chat. Je répète : chat.', 'Écris le mot : chien. Je répète : chien.')).toBe(
-      'Écris le mot : chien. Je répète : chien.',
-    );
   });
 });
