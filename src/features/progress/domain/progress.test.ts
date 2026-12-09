@@ -16,6 +16,7 @@ import {
   UNLOCK_STARS,
   unlockedBy,
   type RoundResult,
+  type SessionSummary,
 } from './progress';
 
 const rounds = (firstTry: number, later: number, failed: number): RoundResult[] => [
@@ -70,6 +71,25 @@ describe('levels', () => {
 });
 
 describe('progress snapshot', () => {
+  it('tracks fixed puzzles by identity and keeps their best result separate from old difficulty scores', () => {
+    const summary: SessionSummary = {
+      gameId: 'x',
+      difficulty: 1,
+      fixedLevel: { id: 'board-6', next: 7 },
+      rounds: rounds(1, 0, 0),
+    };
+    const original = { x: gameProgress('x', { 1: 2 }) };
+    const first = applySession(original, summary);
+    const replay = applySession(first, { ...summary, rounds: rounds(0, 1, 0) });
+    expect(replay['x']).toEqual({ ...gameProgress('x', { 1: 2 }, 3), fixedLevels: { 'board-6': 3 } });
+    expect(original.x).toEqual(gameProgress('x', { 1: 2 }));
+    expect(totalStars(replay)).toBe(3);
+    const failed = applySession({}, { ...summary, rounds: rounds(0, 0, 1) });
+    expect(failed['x']?.fixedLevels?.['board-6']).toBe(0);
+    const empty = applySession({}, { ...summary, rounds: [] });
+    expect(empty['x']?.fixedLevels?.['board-6']).toBe(0);
+  });
+
   it('defaults to no star on any level', () => {
     expect(initialProgress('x')).toEqual(gameProgress('x', {}, 0));
     expect(progressFor({}, 'x')).toEqual(initialProgress('x'));

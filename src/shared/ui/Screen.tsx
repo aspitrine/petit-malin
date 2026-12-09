@@ -41,6 +41,7 @@ export function Screen({ children, background = colors.background, scrollable = 
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {content}
         </ScrollView>

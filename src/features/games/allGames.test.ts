@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CATEGORIES } from '@/features/catalog/domain/categories';
 import type { GameDefinition } from '@/features/catalog/domain/types';
 import { evaluateAnswer } from '@/features/exercises/domain/evaluate';
+import { isEventsSolution } from '@/features/exercises/domain/events';
 import { cellKey, shortestPath, isInside, samePosition } from '@/features/exercises/domain/grid';
 import { solveBridges } from '@/features/exercises/domain/logic/bridges';
 import { solveDebug } from '@/features/exercises/domain/logic/debug';
@@ -35,6 +36,8 @@ const SEED_COUNT: Partial<Record<string, number>> = { parking: 12 };
 
 function solutionOf(exercise: Exercise): Answer {
   switch (exercise.kind) {
+    case 'events':
+      return { kind: 'events', rules: exercise.solution };
     case 'dance':
       return { kind: 'dance', motif: exercise.motif, repetitions: exercise.repetitions };
     case 'factory':
@@ -162,6 +165,8 @@ function memoryProblems(exercise: MemoryExercise): string[] {
 
 function kindProblems(exercise: Exercise): string[] {
   switch (exercise.kind) {
+    case 'events':
+      return isEventsSolution(exercise, exercise.solution) ? [] : ['unsolvable event program'];
     case 'dance':
       return exercise.motif.length > 0 ? [] : ['empty dance'];
     case 'factory':

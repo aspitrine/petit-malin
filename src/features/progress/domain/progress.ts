@@ -18,6 +18,7 @@ export interface SessionSummary {
   readonly gameId: string;
   readonly difficulty: Difficulty;
   readonly rounds: readonly RoundResult[];
+  readonly fixedLevel?: { readonly id: string; readonly next: number | null };
 }
 
 export type LevelStars = Readonly<Record<Difficulty, Stars>>;
@@ -27,6 +28,7 @@ export interface GameProgress {
   /** Best stars earned on each level; 0 means the level has not been finished yet. */
   readonly stars: LevelStars;
   readonly plays: number;
+  readonly fixedLevels?: Readonly<Record<string, Stars>>;
 }
 
 export type ProgressSnapshot = Readonly<Record<string, GameProgress>>;
@@ -39,6 +41,11 @@ export function computeStars(rounds: readonly RoundResult[]): Stars {
   if (ratio >= 0.9) return 3;
   if (ratio >= 0.6) return 2;
   return 1;
+}
+
+export function sessionStars(summary: SessionSummary): Stars {
+  if (summary.fixedLevel && (summary.rounds.length !== 1 || !summary.rounds.every((round) => round.correct))) return 0;
+  return computeStars(summary.rounds);
 }
 
 const bestOf = (a: Stars, b: Stars): Stars => (a >= b ? a : b);
@@ -65,6 +72,7 @@ export function currentLevel(progress: GameProgress): Difficulty {
 }
 
 export function earnedStars(progress: GameProgress): number {
+  if (progress.fixedLevels) return Object.values(progress.fixedLevels).reduce<number>((sum, stars) => sum + stars, 0);
   return DIFFICULTIES.reduce((sum, level) => sum + progress.stars[level], 0);
 }
 
@@ -72,10 +80,25 @@ export const MAX_STARS_PER_GAME = DIFFICULTIES.length * MAX_STARS_PER_LEVEL;
 
 export function applySession(snapshot: ProgressSnapshot, summary: SessionSummary): ProgressSnapshot {
   const previous = progressFor(snapshot, summary.gameId);
-  const stars = computeStars(summary.rounds);
+  const stars = sessionStars(summary);
+  if (summary.fixedLevel) {
+    const id = summary.fixedLevel.id;
+    return {
+      ...snapshot,
+      [summary.gameId]: {
+        ...previous,
+        plays: previous.plays + 1,
+        fixedLevels: {
+          ...previous.fixedLevels,
+          [id]: bestOf(previous.fixedLevels?.[id] ?? 0, stars),
+        },
+      },
+    };
+  }
   return {
     ...snapshot,
     [summary.gameId]: {
+      ...previous,
       gameId: summary.gameId,
       stars: byLevel((level) =>
         level === summary.difficulty ? bestOf(previous.stars[level], stars) : previous.stars[level],

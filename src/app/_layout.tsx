@@ -5,8 +5,8 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 
-import { DependenciesProvider } from '@/core/DependenciesContext';
 import { createNativeDependencies } from '@/core/nativeDependencies';
+import { ProfileScope } from '@/core/ProfileScope';
 import { colors } from '@/shared/ui/theme';
 
 export default function RootLayout() {
@@ -23,7 +23,7 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <DependenciesProvider value={dependencies}>
+    <ProfileScope dependencies={dependencies}>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
@@ -32,6 +32,6 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.background },
         }}
       />
-    </DependenciesProvider>
+    </ProfileScope>
   );
 }

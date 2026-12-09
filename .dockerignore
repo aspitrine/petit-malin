@@ -1,0 +1,10 @@
+node_modules
+ios
+android
+dist
+coverage
+.expo
+.git
+tools/illustrations/**/*.blend1
+*.log
+.DS_Store

@@ -29,6 +29,71 @@ function renderGame(
 }
 
 describe('GameScreen', () => {
+  const fixedLevels = Array.from(
+    { length: 7 },
+    (_, index) =>
+      ({
+        id: `puzzle-${index + 1}`,
+        difficulty: 1,
+        exercise: choiceExercise({ instruction: `Défi fixe ${index + 1}` }),
+      }) satisfies NonNullable<ReturnType<typeof createTestGame>['fixedLevels']>[number],
+  );
+  const fixedGame = createTestGame({ fixedLevels });
+
+  it('plays one fixed puzzle beyond level five, opens the next after retries and replays the same board', async () => {
+    const repository = new InMemoryProgressRepository({
+      'test-game': {
+        ...gameProgress('test-game'),
+        fixedLevels: Object.fromEntries(fixedLevels.slice(0, 5).map((level) => [level.id, 3])),
+      },
+    });
+    const { onPlayLevel } = renderGame({ games: [fixedGame], repository }, { level: 6 });
+    expect(await screen.findByText('Défi fixe 6')).toBeTruthy();
+    expect(screen.queryByText('1 / 5')).toBeNull();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      press('réponse B');
+      press('Réessayer');
+    }
+    expect(screen.getByText('Défi fixe 6')).toBeTruthy();
+    press('réponse A');
+    await waitFor(async () => expect((await repository.load())['test-game']?.fixedLevels?.['puzzle-6']).toBe(1));
+    press('Continuer');
+    expect(await screen.findByText('Niveau 7 débloqué !')).toBeTruthy();
+    expect(screen.queryByText(/Gagne 2 étoiles/)).toBeNull();
+    press('Niveau suivant');
+    expect(onPlayLevel).toHaveBeenCalledWith(7);
+    press('Rejouer');
+    expect(await screen.findByText('Défi fixe 6')).toBeTruthy();
+  });
+
+  it('blocks a direct link to a locked puzzle', async () => {
+    const { onExit } = renderGame({ games: [fixedGame] }, { level: 6 });
+    expect(await screen.findByText('Termine les niveaux précédents pour ouvrir ce niveau.')).toBeTruthy();
+    expect(screen.queryByText('Défi fixe 6')).toBeNull();
+    press('Choisir un niveau');
+    expect(onExit).toHaveBeenCalled();
+  });
+
+  it('reports an invalid puzzle number', () => {
+    renderGame({ games: [fixedGame] }, { level: 8 });
+    expect(screen.getByText('Ce niveau n’existe pas.')).toBeTruthy();
+  });
+
+  it('finishes the last fixed puzzle without proposing another level', async () => {
+    const repository = new InMemoryProgressRepository({
+      'test-game': {
+        ...gameProgress('test-game'),
+        fixedLevels: Object.fromEntries(fixedLevels.map((level) => [level.id, 3])),
+      },
+    });
+    renderGame({ games: [fixedGame], repository }, { level: 7 });
+    await screen.findByText('Défi fixe 7');
+    press('réponse A');
+    press('Continuer');
+    expect(await screen.findByRole('button', { name: 'Rejouer' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Niveau suivant' })).toBeNull();
+  });
+
   it('opens a short lesson above the board and resumes the same unfinished move', async () => {
     // JSDOM has no CSS animation-end events; use the supported reduced-motion mode.
     vi.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);

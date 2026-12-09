@@ -1,8 +1,6 @@
-import type { Difficulty } from '@/features/exercises/domain/types';
-
 import {
   applySession,
-  computeStars,
+  sessionStars,
   progressFor,
   unlockedBy,
   type GameProgress,
@@ -16,7 +14,7 @@ export interface RecordedSession {
   readonly stars: Stars;
   readonly progress: GameProgress;
   /** Level opened by this session, if any. */
-  readonly unlocked: Difficulty | null;
+  readonly unlocked: number | null;
 }
 
 export class ProgressService {
@@ -55,9 +53,14 @@ export class ProgressService {
       const before = progressFor(snapshot, summary.gameId);
       const after = progressFor(updated, summary.gameId);
       return {
-        stars: computeStars(summary.rounds),
+        stars: sessionStars(summary),
         progress: after,
-        unlocked: unlockedBy(before, after, summary.difficulty),
+        unlocked: summary.fixedLevel
+          ? (before.fixedLevels?.[summary.fixedLevel.id] ?? 0) === 0 &&
+            (after.fixedLevels?.[summary.fixedLevel.id] ?? 0) > 0
+            ? summary.fixedLevel.next
+            : null
+          : unlockedBy(before, after, summary.difficulty),
       };
     });
     this.pending = task.catch(() => undefined);

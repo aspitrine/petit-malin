@@ -2,10 +2,12 @@ import { ArrowRight, ArrowsClockwise, Lightbulb, LockKey, SquaresFour, Trophy } 
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { nextLevel, type Difficulty, type Exercise } from '@/features/exercises/domain/types';
+import { findLevel, isGameLevelUnlocked } from '@/features/catalog/domain/levels';
+import type { GameDefinition } from '@/features/catalog/domain/types';
+import type { Exercise } from '@/features/exercises/domain/types';
 import { ExerciseView } from '@/features/exercises/ui/ExerciseView';
 import type { RecordedSession } from '@/features/progress/application/ProgressService';
-import { isUnlocked, UNLOCK_STARS } from '@/features/progress/domain/progress';
+import { UNLOCK_STARS } from '@/features/progress/domain/progress';
 import { Button } from '@/shared/ui/Button';
 import { Confetti, PopIn } from '@/shared/ui/celebration';
 import { Reaction, type Mood } from '@/shared/ui/motion';
@@ -70,19 +72,21 @@ export function RoundFeedbackContent({
 
 export function SessionSummaryContent({
   result,
+  game,
   level,
   onExit,
   onPlayLevel,
   restart,
 }: {
   readonly result: RecordedSession;
-  readonly level: Difficulty;
+  readonly game: GameDefinition;
+  readonly level: number;
   readonly onExit: () => void;
-  readonly onPlayLevel: (level: Difficulty) => void;
+  readonly onPlayLevel: (level: number) => void;
   readonly restart: () => void;
 }) {
-  const following = nextLevel(level);
-  const canGoOn = following !== null && isUnlocked(result.progress, following);
+  const following = findLevel(game, level + 1)?.number ?? null;
+  const canGoOn = following !== null && isGameLevelUnlocked(game, result.progress, following);
   return (
     <>
       <View style={styles.summary}>
@@ -99,7 +103,9 @@ export function SessionSummaryContent({
           <View style={styles.hint}>
             <LockKey size={22} weight="duotone" color={colors.inkSoft} />
             <Text style={styles.hintText}>
-              Gagne {UNLOCK_STARS} étoiles pour ouvrir le niveau {following}.
+              {game.fixedLevels
+                ? `Termine ce niveau pour ouvrir le niveau ${following}.`
+                : `Gagne ${UNLOCK_STARS} étoiles pour ouvrir le niveau ${following}.`}
             </Text>
           </View>
         ) : null}

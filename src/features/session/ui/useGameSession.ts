@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useDependencies } from '@/core/DependenciesContext';
-import type { Answer, Difficulty } from '@/features/exercises/domain/types';
+import type { Answer } from '@/features/exercises/domain/types';
 import type { RecordedSession } from '@/features/progress/application/ProgressService';
 
 import type { SessionState } from '../application/GameSessionService';
@@ -26,7 +26,7 @@ function phaseOf(session: SessionState, result: RecordedSession | null, failed: 
   return result ? 'finished' : 'saving';
 }
 
-export function useGameSession(gameId: string, level: Difficulty): GameSessionController {
+export function useGameSession(gameId: string, level: number): GameSessionController {
   const { sessions, progress, speech } = useDependencies();
   // Lazy initial state: the first exercise is generated once, on mount.
   const [session, setSession] = useState<SessionState>(() => sessions.start(gameId, level));
@@ -52,10 +52,12 @@ export function useGameSession(gameId: string, level: Difficulty): GameSessionCo
     lastSpoken.current = text;
     // Sampling the game is only worth it when this question opens like the previous one.
     const fixed =
-      previous !== null && sharedOpening([previous, text]).length > 0 ? sessions.fixedOpening(gameId, level) : [];
+      previous !== null && sharedOpening([previous, text]).length > 0
+        ? sessions.fixedOpening(gameId, session.difficulty)
+        : [];
     const fresh = newSpeech(text, fixed, previous === null);
     if (fresh !== '') speech.speak(fresh);
-  }, [exercise, speech, sessions, gameId, level]);
+  }, [exercise, speech, sessions, gameId, session.difficulty]);
 
   // Save progress once, as soon as the last round is played: leaving before the summary must not lose it.
   // The save outlives later state changes ("Continuer"): only unmounting discards its result.

@@ -8,7 +8,7 @@ import { createSeededRandom } from '@/shared/lib/random';
 import { defined } from '@/shared/test/assert';
 
 import { DEFAULT_GAMES } from '..';
-import { parkingGenerator } from './parkingGame';
+import { parkingGenerator, PARKING_LEVELS } from './parkingGame';
 import { PARKING_PUZZLES } from './parkingPuzzles';
 
 const RANGES: Record<Difficulty, readonly [number, number]> = {
@@ -92,16 +92,27 @@ describe('parkingGenerator', () => {
     }
   });
 
-  it.each(DIFFICULTIES)('plays five different published boards in a session (level %i)', (level) => {
+  it('plays every fixed level as one puzzle, identical across sessions and random sources', () => {
     const session = new GameSessionService(new GameCatalog(DEFAULT_GAMES), createSeededRandom(42));
-    let state = session.start('parking', level);
-    for (let round = 0; round < DEFAULT_SESSION_OPTIONS.roundsPerSession; round++) {
+    const other = new GameSessionService(new GameCatalog(DEFAULT_GAMES), createSeededRandom(789));
+    expect(PARKING_LEVELS).toHaveLength(75);
+    let previousMoves = 0;
+    for (const [index, fixed] of PARKING_LEVELS.entries()) {
+      let state = session.start('parking', index + 1);
+      expect(state.exercise).toEqual(other.start('parking', index + 1).exercise);
+      expect(state.exercise).toEqual(session.start('parking', index + 1).exercise);
+      expect(state.totalRounds).toBe(1);
       if (state.exercise.kind !== 'parking') throw new Error('Expected a parking exercise');
+      expect(state.exercise.minMoves).toBeGreaterThanOrEqual(previousMoves);
+      previousMoves = state.exercise.minMoves;
+      expect(boardOf(state.exercise)).toBe(fixed.id);
       state = session.submit(state, { kind: 'parking', moves: defined(solveParking(state.exercise)) });
       state = session.next(state);
+      expect(state.status).toBe('finished');
+      expect(session.summarize(state)).toMatchObject({
+        fixedLevel: { id: fixed.id, next: index === 74 ? null : index + 2 },
+        rounds: [{ correct: true, attempts: 1 }],
+      });
     }
-    expect(state.status).toBe('finished');
-    expect(new Set(state.asked).size).toBe(DEFAULT_SESSION_OPTIONS.roundsPerSession);
-    expect(state.asked.every((board) => puzzlesAt(level).some((puzzle) => puzzle.board === board))).toBe(true);
   });
 });

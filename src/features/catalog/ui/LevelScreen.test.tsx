@@ -1,6 +1,8 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_GAMES } from '@/features/games';
+import { PARKING_LEVELS } from '@/features/games/parking/parkingGame';
 import { InMemoryProgressRepository } from '@/features/progress/infrastructure/InMemoryProgressRepository';
 import { gameProgress } from '@/test/progress';
 import { createTestDependencies, createTestGame, renderWithDependencies } from '@/test/testUtils';
@@ -18,6 +20,42 @@ function renderLevels(repository = new InMemoryProgressRepository(), gameId = 'a
 }
 
 describe('LevelScreen', () => {
+  it('shows 75 parking puzzles, replays completed ones, and advances the current level after a save', async () => {
+    const repository = new InMemoryProgressRepository({
+      parking: {
+        ...gameProgress('parking'),
+        fixedLevels: Object.fromEntries(PARKING_LEVELS.slice(0, 6).map((level) => [level.id, 1])),
+      },
+    });
+    const { dependencies } = createTestDependencies({ games: DEFAULT_GAMES, repository });
+    const onSelectLevel = vi.fn();
+    renderWithDependencies(
+      <LevelScreen gameId="parking" onSelectLevel={onSelectLevel} onBack={() => undefined} />,
+      dependencies,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Jouer le niveau 7' }));
+    expect(onSelectLevel).toHaveBeenLastCalledWith(7);
+    fireEvent.click(screen.getByRole('button', { name: 'Niveau 1' }));
+    expect(onSelectLevel).toHaveBeenLastCalledWith(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Niveau 8, verrouillé' }));
+    expect(onSelectLevel).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Niveau 75, verrouillé' })).toBeTruthy();
+    expect(screen.getByTestId('screen-scroll')).toBeTruthy();
+    expect(screen.getByLabelText('6 étoiles sur 225')).toBeTruthy();
+    const seventh = PARKING_LEVELS[6];
+    if (!seventh) throw new Error('Missing level 7');
+    await act(() =>
+      dependencies.progress.recordSession({
+        gameId: 'parking',
+        difficulty: 1,
+        fixedLevel: { id: seventh.id, next: 8 },
+        rounds: [{ correct: true, attempts: 3 }],
+      }),
+    );
+    expect(await screen.findByRole('button', { name: 'Jouer le niveau 8' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Niveau 8' })).toBeTruthy();
+  });
+
   it('opens only level 1 for a new game', async () => {
     renderLevels();
     expect(screen.getByText('Jeu A')).toBeTruthy();

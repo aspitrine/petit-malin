@@ -41,6 +41,15 @@ describe('parseSnapshot', () => {
     expect(parseSnapshot(stored({ g: valid }))).toEqual({ g: valid });
   });
 
+  it('reads fixed puzzle scores and drops corrupted puzzle scores without losing the game', () => {
+    expect(parseSnapshot(stored({ g: { ...valid, fixedLevels: { 'board-6': 3, invalid: 9 } } }))).toEqual({
+      g: { ...valid, fixedLevels: { 'board-6': 3 } },
+    });
+    for (const fixedLevels of [null, 3, [], 'invalid']) {
+      expect(parseSnapshot(stored({ g: { ...valid, fixedLevels } }))).toEqual({ g: valid });
+    }
+  });
+
   const invalid: readonly (readonly [string, unknown])[] = [
     ['not an object', 'x'],
     ['null', null],
@@ -91,6 +100,12 @@ describe('migrateLegacySnapshot', () => {
 });
 
 describe('KeyValueProgressRepository', () => {
+  it('preserves fixed puzzles and the previous progress when the app is reopened', async () => {
+    const storage = new FakeStorage();
+    const progress = { ...valid, fixedLevels: { 'board-1': 1, 'board-6': 3 } } satisfies typeof valid;
+    await new KeyValueProgressRepository(storage).save({ g: progress });
+    expect(await new KeyValueProgressRepository(storage).load()).toEqual({ g: progress });
+  });
   it('round-trips a snapshot under the default key', async () => {
     const storage = new FakeStorage();
     const repository = new KeyValueProgressRepository(storage);

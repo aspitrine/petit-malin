@@ -5,11 +5,13 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useDependencies } from '@/core/DependenciesContext';
 import { getGameDemo } from '@/features/catalog/application/gameDemo';
 import { getGameHelp, hideSpoilers } from '@/features/catalog/domain/gameHelp';
+import { findLevel, isGameLevelUnlocked } from '@/features/catalog/domain/levels';
 import type { GameDefinition } from '@/features/catalog/domain/types';
 import { categoryPalette } from '@/features/catalog/ui/categoryPalette';
 import { spoilerOf, spoils } from '@/features/exercises/domain/spoiler';
-import type { Difficulty } from '@/features/exercises/domain/types';
 import { ExerciseView } from '@/features/exercises/ui/ExerciseView';
+import { progressFor } from '@/features/progress/domain/progress';
+import { useProgressSnapshot } from '@/features/progress/ui/useProgressSnapshot';
 import { Button } from '@/shared/ui/Button';
 import { PopIn } from '@/shared/ui/celebration';
 import { IconButton } from '@/shared/ui/IconButton';
@@ -26,14 +28,15 @@ import { useGameSession } from './useGameSession';
 
 interface GameScreenProps {
   readonly gameId: string;
-  readonly level: Difficulty;
+  readonly level: number;
   /** Back to the level picker. */
   readonly onExit: () => void;
-  readonly onPlayLevel: (level: Difficulty) => void;
+  readonly onPlayLevel: (level: number) => void;
 }
 
 export function GameScreen({ gameId, level, onExit, onPlayLevel }: GameScreenProps) {
   const { catalog } = useDependencies();
+  const { snapshot, loading } = useProgressSnapshot();
   const game = catalog.findGame(gameId);
 
   if (!game) {
@@ -41,6 +44,30 @@ export function GameScreen({ gameId, level, onExit, onPlayLevel }: GameScreenPro
       <Screen>
         <ScreenHeader title="Oups" onBack={onExit} />
         <Text style={styles.message}>Ce jeu n’existe pas.</Text>
+      </Screen>
+    );
+  }
+  if (!findLevel(game, level)) {
+    return (
+      <Screen>
+        <ScreenHeader title={game.title} onBack={onExit} />
+        <Text style={styles.message}>Ce niveau n’existe pas.</Text>
+      </Screen>
+    );
+  }
+  if (game.fixedLevels && loading) {
+    return (
+      <Screen>
+        <ActivityIndicator testID="loading" size="large" color={colors.primary} />
+      </Screen>
+    );
+  }
+  if (game.fixedLevels && !isGameLevelUnlocked(game, progressFor(snapshot, game.id), level)) {
+    return (
+      <Screen>
+        <ScreenHeader title={game.title} onBack={onExit} />
+        <Text style={styles.message}>Termine les niveaux précédents pour ouvrir ce niveau.</Text>
+        <Button label="Choisir un niveau" onPress={onExit} />
       </Screen>
     );
   }
@@ -70,7 +97,7 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
 
   const [dismissedFeedback, setDismissedFeedback] = useState<string | null>(null);
   const [helpFor, setHelpFor] = useState<string | null>(null);
-  const lesson = getGameHelp(game.id, level);
+  const lesson = getGameHelp(game.id, session.difficulty);
   // The help never shows an example that answers the question on screen.
   const spoiler = spoilerOf(session.exercise);
   const help = lesson && spoiler ? hideSpoilers(lesson, (example) => spoils(example, spoiler)) : lesson;
@@ -80,8 +107,8 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
   const feedbackOpen = phase === 'playing' && feedbackStatus !== null && dismissedFeedback !== feedbackKey;
   const helpOpen = help !== undefined && helpFor === feedbackKey && !feedbackOpen && phase === 'playing';
   const example = useMemo(
-    () => (helpOpen ? getGameDemo(game, level, session.exercise) : undefined),
-    [game, level, session.exercise, helpOpen],
+    () => (helpOpen ? getGameDemo(game, session.difficulty, session.exercise) : undefined),
+    [game, session.difficulty, session.exercise, helpOpen],
   );
   // Results and corrections live in their own surface; keep the board in its playing layout.
   const dialogVisible = helpOpen || feedbackOpen || phase !== 'playing';
@@ -102,7 +129,7 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
   const streak = streakOf(session.rounds);
 
   return (
-    <Screen>
+    <Screen scrollable={session.exercise.kind === 'events'}>
       <ScreenHeader
         title={title}
         onBack={onExit}
@@ -119,7 +146,11 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
         }
       />
       <View style={styles.progress}>
-        <RoundProgress played={session.rounds.length} total={session.totalRounds} color={palette.strong} />
+        {game.fixedLevels ? (
+          <Text style={styles.puzzleHint}>Prends ton temps : un seul défi à résoudre.</Text>
+        ) : (
+          <RoundProgress played={session.rounds.length} total={session.totalRounds} color={palette.strong} />
+        )}
         {streak >= STREAK_SHOWN ? (
           <PopIn key={streak}>
             <View testID="streak" aria-label={`Série de ${streak}`} style={styles.streak}>
@@ -160,6 +191,7 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
         {phase === 'finished' && result ? (
           <SessionSummaryContent
             result={result}
+            game={game}
             level={level}
             onExit={onExit}
             onPlayLevel={onPlayLevel}
@@ -179,6 +211,13 @@ function GameSession({ game, level, onExit, onPlayLevel, restart }: GameSessionP
 }
 
 const styles = StyleSheet.create({
+  puzzleHint: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: fontSize.caption,
+    color: colors.inkSoft,
+    textAlign: 'center',
+  },
   progress: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   streak: {
     flexDirection: 'row',

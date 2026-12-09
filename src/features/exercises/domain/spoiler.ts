@@ -44,6 +44,7 @@ export function spoilerOf(exercise: Exercise): Spoiler | null {
     case 'order':
       return { answer: exercise.solution.join(' '), context: [] };
     case 'path':
+    case 'events':
     case 'grid':
     case 'parking':
     case 'dance':

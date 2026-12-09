@@ -42,9 +42,9 @@ const HELP: Readonly<Record<string, GameHelp | undefined>> = {
   ),
   events: lesson(
     'Les événements',
-    'Un script attend qu’il se passe quelque chose, puis il agit. « Quand on touche le chat » : le chat réagit seulement quand on le touche.',
-    'Quand le chat saute, le chien danse : toucher le chat fait sauter le chat, puis danser le chien.',
-    'Trouve la ligne qui commence par ce qui vient d’arriver, puis suis les réactions une par une.',
+    'Construis des règles « Quand… alors… ». Un toucher ou une action déclenche une règle ; les autres animaux attendent.',
+    'Une action peut déclencher une autre règle. Toucher un animal et le voir sauter sont deux événements différents.',
+    'Ajoute une règle, choisis son déclencheur et sa réaction. Touche un animal pour essayer. Puis teste toutes les missions, même celles où personne ne doit réagir.',
   ),
   pixels: lesson(
     'Une image en nombres',

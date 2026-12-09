@@ -11,6 +11,7 @@ export default function HomeRoute() {
           router.push({ pathname: '/category/[id]', params: grade === undefined ? { id } : { id, grade } })
         }
         onOpenParents={() => router.push('/parents')}
+        onOpenProfiles={() => router.push('/profiles')}
       />
     </SafeAreaView>
   );

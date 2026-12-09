@@ -1,7 +1,8 @@
 # Feuille de route : jeux de la petite section au CM2
 
 Objectif : couvrir les notions du cycle 2 (CE1, CE2) puis du cycle 3 (CM1, CM2), programmes 2024.
-Chaque jeu a 5 niveaux ; la classe visée est indiquée pour le futur filtre par classe.
+Les jeux d’entraînement ont 5 niveaux de difficulté ; le parking a un parcours de 75 grilles fixes à débloquer une par une.
+La classe visée est indiquée pour le futur filtre par classe.
 
 Cocher une case quand le jeu est livré (générateur + test + enregistré dans `src/features/games/index.ts`,
 ligne dans le tableau du README) et que `npm run check` passe.

@@ -1,4 +1,5 @@
 import { isCodeSolution } from './code/program';
+import { isEventsSolution } from './events';
 import { sameCells, samePosition, walk } from './grid';
 import { isBridgeSolution } from './logic/bridges';
 import { isDanceSolution } from './logic/dance';
@@ -22,6 +23,8 @@ export function isPathSolution(exercise: PathExercise, moves: readonly Direction
 /** Exhaustive switch: adding an exercise kind fails compilation until it is evaluated here. */
 export function evaluateAnswer(exercise: Exercise, answer: Answer): boolean {
   switch (exercise.kind) {
+    case 'events':
+      return answer.kind === 'events' && isEventsSolution(exercise, answer.rules);
     case 'dance':
       return answer.kind === 'dance' && isDanceSolution(exercise, answer.motif, answer.repetitions);
     case 'factory':

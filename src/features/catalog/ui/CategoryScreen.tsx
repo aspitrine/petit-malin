@@ -1,14 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useDependencies } from '@/core/DependenciesContext';
-import { DIFFICULTIES } from '@/features/exercises/domain/types';
-import { currentLevel, earnedStars, MAX_STARS_PER_GAME, progressFor } from '@/features/progress/domain/progress';
+import { progressFor } from '@/features/progress/domain/progress';
 import { useProgressSnapshot } from '@/features/progress/ui/useProgressSnapshot';
 import { Screen } from '@/shared/ui/Screen';
 import { ScreenHeader } from '@/shared/ui/ScreenHeader';
 import { colors, fonts, fontSize, spacing } from '@/shared/ui/theme';
 
 import type { Grade } from '../domain/grades';
+import { currentGameLevel, gameStars, levelsOf, maxGameStars } from '../domain/levels';
 import { CATEGORY_ICONS } from './categoryIcons';
 import { categoryPalette } from './categoryPalette';
 import { GameCard } from './GameCard';
@@ -51,10 +51,10 @@ export function CategoryScreen({ categoryId, grade, onSelectGame, onBack }: Cate
             <GameCard
               key={game.id}
               game={game}
-              stars={earnedStars(progress)}
-              maxStars={MAX_STARS_PER_GAME}
-              level={currentLevel(progress)}
-              levels={DIFFICULTIES.length}
+              stars={gameStars(game, progress)}
+              maxStars={maxGameStars(game)}
+              level={currentGameLevel(game, progress)}
+              levels={levelsOf(game).length}
               onPress={() => onSelectGame(game.id)}
             />
           );

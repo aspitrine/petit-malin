@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { GameCatalog } from '@/features/catalog/application/GameCatalog';
 import type { Answer, Difficulty } from '@/features/exercises/domain/types';
+import { eventsGenerator } from '@/features/games/events/eventsGame';
 import { createSeededRandom, type RandomSource } from '@/shared/lib/random';
 import { defined } from '@/shared/test/assert';
 import { choiceExercise, createTestGame } from '@/test/testUtils';
@@ -23,6 +24,16 @@ function createService(options = {}, game = createTestGame()) {
 }
 
 describe('GameSessionService', () => {
+  it('lets the child debug event programs until every mission succeeds', () => {
+    const service = createService({}, createTestGame({ generator: eventsGenerator }));
+    let state = service.start('test-game', 5);
+    for (let attempt = 0; attempt < 6; attempt++) state = service.submit(state, { kind: 'events', rules: [] });
+    expect(state.status).toBe('retry');
+    expect(state.rounds).toEqual([]);
+    if (state.exercise.kind !== 'events') throw new Error('Expected events');
+    expect(service.submit(state, { kind: 'events', rules: state.exercise.solution }).status).toBe('correct');
+  });
+
   it('starts on the first round, waiting for an answer', () => {
     const state = createService().start('test-game', 2);
     expect(state).toMatchObject({
@@ -48,6 +59,34 @@ describe('GameSessionService', () => {
 
   it('throws for an unknown game', () => {
     expect(() => createService().start('nope', 1)).toThrow('Unknown game');
+  });
+
+  it('refuses a level outside the game', () => {
+    expect(() => createService().start('test-game', 6)).toThrow(RangeError);
+  });
+
+  it('keeps a fixed puzzle available after any number of wrong answers and completes only on success', () => {
+    const exercise = choiceExercise();
+    const generate = vi.fn(() => exercise);
+    const service = createService(
+      {},
+      createTestGame({
+        generator: { generate },
+        fixedLevels: [{ id: 'puzzle-1', difficulty: 3, exercise }],
+      }),
+    );
+    let state = service.start('test-game', 1);
+    expect(state.difficulty).toBe(3);
+    expect(state.totalRounds).toBe(1);
+    expect(generate).not.toHaveBeenCalled();
+    for (let attempt = 0; attempt < 10; attempt++) state = service.submit(state, wrong);
+    expect(state.status).toBe('retry');
+    expect(state.exercise).toBe(exercise);
+    expect(service.isComplete(state)).toBe(false);
+    const correct = service.submit(state, right);
+    expect(service.isComplete(correct)).toBe(true);
+    expect(service.next(correct).status).toBe('finished');
+    expect(service.summarize(correct)).toMatchObject({ fixedLevel: { id: 'puzzle-1', next: null } });
   });
 
   it('marks a first-try success', () => {

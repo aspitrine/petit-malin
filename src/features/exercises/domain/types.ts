@@ -1,4 +1,4 @@
-import type { PictureId, Visual } from '@/shared/visual/visual';
+import type { EventAction, PictureId, Visual } from '@/shared/visual/visual';
 
 /** Level of a game, shown to the child as "Niveau 1" to "Niveau 5". */
 export type Difficulty = 1 | 2 | 3 | 4 | 5;
@@ -286,7 +286,40 @@ export interface TreasureExercise extends ExerciseBase {
   readonly maxGuesses: number;
 }
 
+export interface EventSignal {
+  readonly actor: PictureId;
+  /** null is a touch; an action is an event produced by another rule. */
+  readonly action: EventAction | null;
+}
+
+export interface EventEffect {
+  readonly actor: PictureId;
+  readonly action: EventAction;
+}
+
+export interface EventRule {
+  readonly trigger: EventSignal;
+  readonly effect: EventEffect;
+}
+
+export interface EventGoal {
+  readonly touch: PictureId;
+  /** Expected actions, in execution order; empty means nobody must react. */
+  readonly effects: readonly EventEffect[];
+}
+
+/** Build event handlers and test their behavior for every possible touch. */
+export interface EventsExercise extends ExerciseBase {
+  readonly kind: 'events';
+  readonly actors: readonly PictureId[];
+  readonly actions: readonly EventAction[];
+  readonly maxRules: number;
+  readonly goals: readonly EventGoal[];
+  readonly solution: readonly EventRule[];
+}
+
 export type Exercise =
+  | EventsExercise
   | ChoiceExercise
   | PathExercise
   | SpellingExercise
@@ -305,6 +338,7 @@ export type Exercise =
 export type ExerciseKind = Exercise['kind'];
 
 export type Answer =
+  | { readonly kind: 'events'; readonly rules: readonly EventRule[] }
   | { readonly kind: 'choice'; readonly optionId: string }
   | { readonly kind: 'path'; readonly moves: readonly Direction[] }
   | { readonly kind: 'spelling'; readonly letters: readonly string[] }

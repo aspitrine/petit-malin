@@ -1,10 +1,10 @@
-import type { ExerciseGenerator } from '@/features/catalog/domain/types';
+import type { ExerciseGenerator, FixedGameLevel } from '@/features/catalog/domain/types';
 import { partitionByLevel } from '@/features/exercises/domain/levelPools';
 import { HERO_ID } from '@/features/exercises/domain/parking';
 import type { Difficulty, ParkingExercise, Vehicle } from '@/features/exercises/domain/types';
 import { pick } from '@/shared/lib/random';
 
-import { PARKING_PUZZLES } from './parkingPuzzles';
+import { PARKING_PUZZLES, type PublishedParkingPuzzle } from './parkingPuzzles';
 
 const MOVE_RANGES: Record<Difficulty, { min: number; max: number }> = {
   1: { min: 3, max: 5 },
@@ -38,14 +38,25 @@ function vehiclesOf(board: string): Vehicle[] {
 /** Published, verified puzzles: selection is immediate and never substitutes an easier random board. */
 export const parkingGenerator: ExerciseGenerator<ParkingExercise> = {
   generate(difficulty, random) {
-    const puzzle = pick(random, pools[difficulty]);
-    return {
-      kind: 'parking',
-      instruction: 'Fais glisser les voitures pour que la voiture rouge sorte du parking.',
-      subject: puzzle.board,
-      size: 6,
-      vehicles: vehiclesOf(puzzle.board),
-      minMoves: puzzle.minMoves,
-    };
+    return exerciseOf(pick(random, pools[difficulty]));
   },
 };
+
+function exerciseOf(puzzle: PublishedParkingPuzzle): ParkingExercise {
+  return {
+    kind: 'parking',
+    instruction: 'Fais glisser les voitures pour que la voiture rouge sorte du parking.',
+    subject: puzzle.board,
+    size: 6,
+    vehicles: vehiclesOf(puzzle.board),
+    minMoves: puzzle.minMoves,
+  };
+}
+
+/** Published order is stable: never shuffle it or reuse an identity for another board. */
+export const PARKING_LEVELS: readonly FixedGameLevel[] = PARKING_PUZZLES.map((puzzle) => ({
+  id: puzzle.board,
+  difficulty:
+    puzzle.minMoves <= 5 ? 1 : puzzle.minMoves <= 8 ? 2 : puzzle.minMoves <= 12 ? 3 : puzzle.minMoves <= 17 ? 4 : 5,
+  exercise: exerciseOf(puzzle),
+}));

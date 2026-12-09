@@ -9,6 +9,8 @@ import { defined } from '@/shared/test/assert';
 
 export function logicAnswer(exercise: Exercise): Answer {
   switch (exercise.kind) {
+    case 'events':
+      return { kind: 'events', rules: exercise.solution };
     case 'dance':
       return { kind: 'dance', motif: exercise.motif, repetitions: exercise.repetitions };
     case 'factory':

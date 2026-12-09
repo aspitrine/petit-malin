@@ -1,5 +1,6 @@
 import { ChoiceExerciseView } from './ChoiceExerciseView';
 import { CodeExerciseView } from './code/CodeExerciseView';
+import { EventsExerciseView } from './EventsExerciseView';
 import { GridExerciseView } from './GridExerciseView';
 import { BridgeExerciseView } from './logic/BridgeExerciseView';
 import { DanceExerciseView } from './logic/DanceExerciseView';
@@ -18,6 +19,15 @@ import type { ExerciseViewProps } from './types';
 /** Exhaustive switch: adding an exercise kind fails compilation until it has a renderer. */
 export function ExerciseView({ exercise, status, onAnswer, animateCorrection = false }: ExerciseViewProps) {
   switch (exercise.kind) {
+    case 'events':
+      return (
+        <EventsExerciseView
+          exercise={exercise}
+          status={status}
+          onAnswer={onAnswer}
+          animateCorrection={animateCorrection}
+        />
+      );
     case 'dance':
       return (
         <DanceExerciseView

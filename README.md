@@ -6,7 +6,19 @@ logique (dont l'algorithmique), maths, sons, lecture et écriture.
 ## Jeux
 
 Les jeux sont affichés par âge d’entrée croissant (`minAge`), selon leur premier niveau ; les niveaux avancés visent des enfants plus âgés.
-Chaque jeu a 5 niveaux. Un niveau s'ouvre avec 2 étoiles au niveau précédent.
+Les jeux d’entraînement ont 5 niveaux de difficulté. Un niveau s’ouvre avec 2 étoiles au niveau précédent.
+Le parking propose un parcours de 75 grilles fixes, de difficulté croissante : une seule grille par niveau,
+sans limite de temps ni d’essais. Réussir une grille débloque la suivante, et les niveaux terminés restent rejouables.
+La progression est sauvegardée par grille ; les anciens scores des sessions aléatoires ne valident pas ces nouveaux niveaux.
+
+Le bouton de profil en haut à droite regroupe les profils enfants et l’espace parents. Chaque enfant garde sa
+classe présélectionnée et sa progression (étoiles, niveaux ouverts, parcours du parking). Le profil « Enfant 1 »
+récupère la progression existante ; les nouveaux profils commencent sans progression.
+
+« Quand je touche… » est un atelier de programmation : l’enfant compose ses règles « Quand… alors… »,
+les essaie sur les animaux et valide plusieurs missions, y compris celles sans réaction. Les cinq difficultés
+introduisent les réactions indépendantes, les interactions entre animaux et les chaînes d’événements.
+Les essais sont illimités et les boucles sans fin sont signalées.
 
 | Catégorie     | Jeu                         | Niveau 1 → 5                                                                                                                                                 |
 | ------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |

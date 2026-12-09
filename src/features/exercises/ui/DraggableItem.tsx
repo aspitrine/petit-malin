@@ -98,7 +98,7 @@ function settle(value: Animated.ValueXY, reduced: boolean) {
 }
 
 /** On the web a `click` follows the end of every pointer gesture, already handled by the responder. */
-const GESTURE_CLICK_MS = 600;
+export const GESTURE_CLICK_MS = 600;
 
 /** One responder for the whole gesture; the latest props are read through `update`. */
 function createDrag(initial: DragConfig, offset: Animated.ValueXY, setDragging: (value: boolean) => void) {

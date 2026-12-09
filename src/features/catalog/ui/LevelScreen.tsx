@@ -1,29 +1,30 @@
-import { LockKey } from 'phosphor-react-native';
+import { ArrowRight, LockKey } from 'phosphor-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useDependencies } from '@/core/DependenciesContext';
-import { DIFFICULTIES, type Difficulty } from '@/features/exercises/domain/types';
-import {
-  currentLevel,
-  earnedStars,
-  isUnlocked,
-  MAX_STARS_PER_GAME,
-  progressFor,
-  UNLOCK_STARS,
-} from '@/features/progress/domain/progress';
+import { progressFor, UNLOCK_STARS } from '@/features/progress/domain/progress';
 import { useProgressSnapshot } from '@/features/progress/ui/useProgressSnapshot';
+import { Button } from '@/shared/ui/Button';
 import { Screen } from '@/shared/ui/Screen';
 import { ScreenHeader } from '@/shared/ui/ScreenHeader';
 import { StarRating } from '@/shared/ui/StarRating';
 import { colors, fonts, fontSize, radius, shadows, spacing } from '@/shared/ui/theme';
 import { VisualView } from '@/shared/visual/VisualView';
 
+import {
+  currentGameLevel,
+  gameStars,
+  isGameLevelUnlocked,
+  levelsOf,
+  maxGameStars,
+  starsForLevel,
+} from '../domain/levels';
 import { categoryPalette } from './categoryPalette';
 import { StarCount } from './StarCount';
 
 interface LevelScreenProps {
   readonly gameId: string;
-  readonly onSelectLevel: (level: Difficulty) => void;
+  readonly onSelectLevel: (level: number) => void;
   readonly onBack: () => void;
 }
 
@@ -44,19 +45,27 @@ export function LevelScreen({ gameId, onSelectLevel, onBack }: LevelScreenProps)
 
   const palette = categoryPalette[game.category];
   const progress = progressFor(snapshot, game.id);
-  const current = currentLevel(progress);
+  const current = currentGameLevel(game, progress);
+  const levels = levelsOf(game);
 
   return (
-    <Screen background={palette.soft}>
+    <Screen scrollable={game.fixedLevels !== undefined} background={palette.soft}>
       <ScreenHeader title={game.title} onBack={onBack} />
       <View style={styles.hero}>
         <VisualView visual={game.cover} size={110} />
         <Text style={styles.description}>{game.description}</Text>
-        <StarCount earned={earnedStars(progress)} max={MAX_STARS_PER_GAME} size={26} />
+        <StarCount earned={gameStars(game, progress)} max={maxGameStars(game)} size={26} />
       </View>
+      {game.fixedLevels ? (
+        <>
+          <Text style={styles.hint}>Un défi par niveau. Prends ton temps, puis débloque le suivant !</Text>
+          <Button label={`Jouer le niveau ${current}`} icon={ArrowRight} onPress={() => onSelectLevel(current)} />
+        </>
+      ) : null}
       <View style={styles.grid}>
-        {DIFFICULTIES.map((level) => {
-          const open = isUnlocked(progress, level);
+        {levels.map((entry) => {
+          const level = entry.number;
+          const open = isGameLevelUnlocked(game, progress, level);
           const isCurrent = level === current;
           return (
             <Pressable
@@ -74,7 +83,7 @@ export function LevelScreen({ gameId, onSelectLevel, onBack }: LevelScreenProps)
             >
               <Text style={[styles.number, { color: open ? palette.dark : colors.inkSoft }]}>{level}</Text>
               {open ? (
-                <StarRating stars={progress.stars[level]} size={22} />
+                <StarRating stars={starsForLevel(progress, entry)} size={22} />
               ) : (
                 <LockKey size={28} weight="duotone" color={colors.inkSoft} />
               )}
@@ -82,7 +91,11 @@ export function LevelScreen({ gameId, onSelectLevel, onBack }: LevelScreenProps)
           );
         })}
       </View>
-      <Text style={styles.hint}>Gagne {UNLOCK_STARS} étoiles à un niveau pour ouvrir le suivant.</Text>
+      <Text style={styles.hint}>
+        {game.fixedLevels
+          ? 'Termine un niveau pour ouvrir le suivant. Tu peux rejouer les niveaux terminés autant que tu veux.'
+          : `Gagne ${UNLOCK_STARS} étoiles à un niveau pour ouvrir le suivant.`}
+      </Text>
     </Screen>
   );
 }

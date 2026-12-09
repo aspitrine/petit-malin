@@ -81,7 +81,7 @@ import { numberOrderGenerator } from './numberOrder/numberOrderGame';
 import { oddOneOutGenerator } from './oddOneOut/oddOneOutGame';
 import { oppositesGenerator } from './opposites/oppositesGame';
 import { parityMagicGenerator } from './parityMagic/parityMagicGame';
-import { parkingGenerator } from './parking/parkingGame';
+import { parkingGenerator, PARKING_LEVELS } from './parking/parkingGame';
 import { pastParticipleGenerator } from './pastParticiple/pastParticipleGame';
 import { perimeterAreaGenerator } from './perimeterArea/perimeterAreaGame';
 import { pictureBookGenerator } from './pictureBook/pictureBookGame';
@@ -357,6 +357,7 @@ export const DEFAULT_GAMES: readonly GameDefinition[] = [
     cover: drawing('car'),
     category: 'logic',
     generator: parkingGenerator,
+    fixedLevels: PARKING_LEVELS,
   },
   {
     id: 'robot',
@@ -380,7 +381,7 @@ export const DEFAULT_GAMES: readonly GameDefinition[] = [
     id: 'events',
     minAge: 6,
     title: 'Quand je touche…',
-    description: 'Découvre les événements : qui réagit, et comment ?',
+    description: 'Programme et teste les réactions des animaux.',
     cover: picture('cat'),
     category: 'code',
     generator: eventsGenerator,

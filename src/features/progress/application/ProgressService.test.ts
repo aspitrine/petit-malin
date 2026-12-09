@@ -9,6 +9,27 @@ import { ProgressService } from './ProgressService';
 const perfect: SessionSummary = { gameId: 'g', difficulty: 1, rounds: [{ correct: true, attempts: 1 }] };
 
 describe('ProgressService', () => {
+  it('opens the next fixed puzzle after success even with one star, preserves replay scores, and stops at the end', async () => {
+    const service = new ProgressService(new InMemoryProgressRepository());
+    const summary: SessionSummary = { ...perfect, fixedLevel: { id: 'board-6', next: 7 } };
+    const failed = await service.recordSession({ ...summary, rounds: [{ correct: false, attempts: 2 }] });
+    expect(failed.stars).toBe(0);
+    expect(failed.unlocked).toBeNull();
+    const won = await service.recordSession({ ...summary, rounds: [{ correct: true, attempts: 12 }] });
+    expect(won.stars).toBe(1);
+    expect(won.unlocked).toBe(7);
+    const improved = await service.recordSession(summary);
+    expect(improved.stars).toBe(3);
+    expect(improved.unlocked).toBeNull();
+    const replay = await service.recordSession({ ...summary, rounds: [{ correct: true, attempts: 2 }] });
+    expect(replay.stars).toBe(1);
+    expect(replay.progress.fixedLevels?.['board-6']).toBe(3);
+    expect(replay.progress.stars[1]).toBe(0);
+    expect(
+      (await service.recordSession({ ...summary, fixedLevel: { id: 'last-board', next: null } })).unlocked,
+    ).toBeNull();
+  });
+
   it('returns default progress for a new game', async () => {
     const service = new ProgressService(new InMemoryProgressRepository());
     expect(await service.getGameProgress('g')).toEqual(gameProgress('g', {}, 0));

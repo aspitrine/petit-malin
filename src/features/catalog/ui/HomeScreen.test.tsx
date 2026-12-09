@@ -8,6 +8,23 @@ import { createTestDependencies, createTestGame, renderWithDependencies } from '
 import { HomeScreen } from './HomeScreen';
 
 describe('HomeScreen', () => {
+  it('groups the active profile and parent access in the top-right menu', () => {
+    const { dependencies } = createTestDependencies();
+    const onOpenProfiles = vi.fn();
+    const onOpenParents = vi.fn();
+    renderWithDependencies(
+      <HomeScreen onSelectCategory={vi.fn()} onOpenParents={onOpenParents} onOpenProfiles={onOpenProfiles} />,
+      dependencies,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Profil : Enfant 1' }));
+    expect(screen.getByRole('dialog', { name: 'Profil et espace parents' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Changer d’enfant' }));
+    expect(onOpenProfiles).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Profil : Enfant 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Espace parents' }));
+    expect(onOpenParents).toHaveBeenCalledOnce();
+  });
+
   const games = [
     createTestGame({ id: 'a', category: 'logic' }),
     createTestGame({ id: 'b', category: 'logic' }),

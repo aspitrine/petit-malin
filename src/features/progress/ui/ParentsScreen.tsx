@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useDependencies } from '@/core/DependenciesContext';
+import { catalogStars, currentGameLevel, gameStars, levelsOf, maxGameStars } from '@/features/catalog/domain/levels';
 import { categoryPalette } from '@/features/catalog/ui/categoryPalette';
 import { StarCount } from '@/features/catalog/ui/StarCount';
-import { DIFFICULTIES } from '@/features/exercises/domain/types';
+import { useProfiles } from '@/features/profiles/ui/useProfiles';
 import { Button } from '@/shared/ui/Button';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Screen } from '@/shared/ui/Screen';
@@ -13,11 +14,12 @@ import { ScreenHeader } from '@/shared/ui/ScreenHeader';
 import { colors, fonts, fontSize, radius, shadows, spacing } from '@/shared/ui/theme';
 import { VisualView } from '@/shared/visual/VisualView';
 
-import { currentLevel, earnedStars, MAX_STARS_PER_GAME, progressFor, totalStars } from '../domain/progress';
+import { progressFor } from '../domain/progress';
 import { useProgressSnapshot } from './useProgressSnapshot';
 
 export function ParentsScreen({ onBack }: { onBack: () => void }) {
   const { catalog } = useDependencies();
+  const { child } = useProfiles();
   const { snapshot, reset } = useProgressSnapshot();
   const [confirming, setConfirming] = useState(false);
   const [page, setPage] = useState(0);
@@ -38,9 +40,10 @@ export function ParentsScreen({ onBack }: { onBack: () => void }) {
   return (
     <Screen scrollable>
       <ScreenHeader title="Espace parents" onBack={onBack} />
+      <Text style={styles.detail}>Progression de {child.name}</Text>
       <View style={styles.total}>
         <Star size={28} weight="fill" color={colors.star} />
-        <Text style={styles.totalText}>Total : {totalStars(snapshot)} étoiles</Text>
+        <Text style={styles.totalText}>Total : {catalogStars(games, snapshot)} étoiles</Text>
       </View>
       <View style={styles.grid}>
         {games.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((game) => {
@@ -53,11 +56,11 @@ export function ParentsScreen({ onBack }: { onBack: () => void }) {
               <View style={styles.texts}>
                 <Text style={styles.name}>{game.title}</Text>
                 <Text style={styles.detail}>
-                  Niveau {currentLevel(progress)} / {DIFFICULTIES.length} · {progress.plays} partie
+                  Niveau {currentGameLevel(game, progress)} / {levelsOf(game).length} · {progress.plays} partie
                   {progress.plays > 1 ? 's' : ''}
                 </Text>
               </View>
-              <StarCount earned={earnedStars(progress)} max={MAX_STARS_PER_GAME} size={20} />
+              <StarCount earned={gameStars(game, progress)} max={maxGameStars(game)} size={20} />
             </View>
           );
         })}

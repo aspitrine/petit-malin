@@ -1,4 +1,5 @@
 import type { GameCatalog } from '@/features/catalog/application/GameCatalog';
+import { findLevel, levelsOf } from '@/features/catalog/domain/levels';
 import { evaluateAnswer } from '@/features/exercises/domain/evaluate';
 import type { Answer, Difficulty, Exercise } from '@/features/exercises/domain/types';
 import type { RoundResult, SessionSummary } from '@/features/progress/domain/progress';
@@ -18,6 +19,7 @@ export type SessionStatus = 'answering' | 'retry' | 'correct' | 'revealed' | 'fi
 export interface SessionState {
   readonly gameId: string;
   readonly difficulty: Difficulty;
+  readonly fixedLevel?: { readonly id: string; readonly next: number | null };
   readonly totalRounds: number;
   readonly roundIndex: number;
   readonly exercise: Exercise;
@@ -79,14 +81,23 @@ export class GameSessionService {
     return this.catalog.getGame(gameId).minAge <= NURSERY_MAX_AGE;
   }
 
-  start(gameId: string, difficulty: Difficulty): SessionState {
-    const exercise = this.generate(gameId, difficulty, []);
+  start(gameId: string, number: number): SessionState {
+    const game = this.catalog.getGame(gameId);
+    const level = findLevel(game, number);
+    if (!level) throw new RangeError(`Unknown level ${number} for game ${gameId}`);
+    const { difficulty } = level;
+    const exercise = level.fixed?.exercise ?? this.generate(gameId, difficulty, []);
     return {
       gameId,
       difficulty,
-      totalRounds: this.isNursery(gameId)
-        ? Math.min(this.options.roundsPerSession, NURSERY_ROUNDS)
-        : this.options.roundsPerSession,
+      ...(level.fixed
+        ? { fixedLevel: { id: level.fixed.id, next: number < levelsOf(game).length ? number + 1 : null } }
+        : {}),
+      totalRounds: level.fixed
+        ? 1
+        : this.isNursery(gameId)
+          ? Math.min(this.options.roundsPerSession, NURSERY_ROUNDS)
+          : this.options.roundsPerSession,
       roundIndex: 0,
       exercise,
       status: 'answering',
@@ -104,7 +115,12 @@ export class GameSessionService {
     if (evaluateAnswer(state.exercise, answer)) {
       return { ...state, attempts, status: 'correct', rounds: [...state.rounds, { correct: true, attempts }] };
     }
-    if (attempts < this.options.maxAttempts || this.isNursery(state.gameId)) {
+    if (
+      state.fixedLevel ||
+      state.exercise.kind === 'events' ||
+      attempts < this.options.maxAttempts ||
+      this.isNursery(state.gameId)
+    ) {
       return { ...state, attempts, status: 'retry' };
     }
     return { ...state, attempts, status: 'revealed', rounds: [...state.rounds, { correct: false, attempts }] };
@@ -154,7 +170,12 @@ export class GameSessionService {
     if (!this.isComplete(state)) {
       throw new InvalidSessionTransitionError('summarize', state.status);
     }
-    return { gameId: state.gameId, difficulty: state.difficulty, rounds: state.rounds };
+    return {
+      gameId: state.gameId,
+      difficulty: state.difficulty,
+      rounds: state.rounds,
+      ...(state.fixedLevel ? { fixedLevel: state.fixedLevel } : {}),
+    };
   }
 
   /** Draws exercises until one asks about something new in this session (gives up after a while). */

@@ -49,7 +49,17 @@ function parseGameProgress(key: string, value: unknown): GameProgress | null {
   if (!('gameId' in value && 'stars' in value && 'plays' in value)) return null;
   const { gameId, stars, plays } = value;
   const levels = parseLevelStars(stars);
-  return gameId === key && levels !== null && isPlays(plays) ? { gameId, stars: levels, plays } : null;
+  if (gameId !== key || levels === null || !isPlays(plays)) return null;
+  if (!('fixedLevels' in value)) return { gameId, stars: levels, plays };
+  const fixed = value.fixedLevels;
+  if (typeof fixed !== 'object' || fixed === null || Array.isArray(fixed)) return { gameId, stars: levels, plays };
+  const fixedLevels = Object.fromEntries(
+    Object.entries(fixed).flatMap(([id, score]: [string, unknown]) => {
+      const parsed = parseStars(score);
+      return parsed === undefined ? [] : [[id, parsed]];
+    }),
+  );
+  return { gameId, stars: levels, plays, fixedLevels };
 }
 
 /** v1 kept the next adaptive level: every level below it had been passed with 3 stars. */
