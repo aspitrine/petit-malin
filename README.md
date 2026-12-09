@@ -153,6 +153,18 @@ npm run check      # typecheck + oxlint + oxfmt --check + tests : à lancer apr�
 Lint : **oxlint** (type-aware), formatage : **oxfmt**. TypeScript strict, sans `any`, sans `as`, sans `!` :
 les règles complètes sont dans [AGENTS.md](AGENTS.md).
 
+## Version web (PWA hors ligne)
+
+En ligne sur https://petit-malin.quentinlogie.fr (Coolify, déploiement automatique à chaque push sur `main`
+via le `Dockerfile` : `npm run build:web` puis nginx).
+
+- `npm run build:web` : export Expo web dans `dist/`, puis Workbox (`workbox-config.cjs`) génère `dist/sw.js`
+  qui précharge tout le build (JS, images, polices).
+- `public/index.html` : manifest, balises Apple (« Sur l'écran d'accueil » sur iPad) et enregistrement du
+  service worker (désactivé sur `localhost`).
+- Après une première ouverture en ligne, l'app fonctionne entièrement hors ligne. Une nouvelle version se
+  télécharge en arrière-plan et s'applique quand l'app passe en arrière-plan ou au lancement suivant.
+
 ## Design
 
 - Aucun emoji : formes vectorielles (react-native-svg), icônes Phosphor duotone, polices Fredoka (titres) et Andika (lecture).

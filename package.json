@@ -18,7 +18,8 @@
     "format:check": "oxfmt --check",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
     "illustrations:render": "blender --background --factory-startup --python tools/illustrations/render.py --",
-    "illustrations:manifest": "node tools/illustrations/manifest.ts && oxfmt src/shared/visual/illustrations/manifest.ts"
+    "illustrations:manifest": "node tools/illustrations/manifest.ts && oxfmt src/shared/visual/illustrations/manifest.ts",
+    "build:web": "expo export --platform web && workbox generateSW workbox-config.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/andika": "^0.4.1",
@@ -52,6 +53,7 @@
     "oxlint": "^1.89.0",
     "oxlint-tsgolint": "^7.0.2005",
     "typescript": "~6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "workbox-cli": "^7.4.1"
   }
 }

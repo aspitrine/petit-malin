@@ -8,7 +8,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-RUN npx expo export --platform web --output-dir dist
+RUN npm run build:web
 
 # ---- serve ------------------------------------------------------------------
 FROM nginx:1.27-alpine AS runtime
